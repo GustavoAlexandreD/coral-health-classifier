@@ -1,0 +1,91 @@
+# Configuracao unica do pipeline (spec secao 6.3). Decisoes D-001 a D-018.
+
+dataset:
+  repo_id: kuwaak/coral-health-classification
+  revision: f7a6aed975489a70296805af15138dc53def629d   # commit fixado (C6)
+  archive: total_dataset.zip
+  download_dir: data/_download
+  raw_dir: data/raw
+  manifest: data/manifest.csv
+  manifest_all: data/manifest_all.csv
+
+seed: 42                       # D-004
+
+image_size: 64                 # D-001 decidido em T-04: EILAT tem 100% das imagens com s=64 < 128 -> 64x64 (experiments/eda/d001_decision.json)
+baseline_size: 32              # D-002: E0 = RGB 32x32
+
+color:
+  bins: 16                     # histogramas de H (ponderado por S), S e V
+
+entropy:
+  bins: 256
+  local_block: 16
+
+glcm:                          # D-007
+  levels: 32
+  distance: 1
+  angles_deg: [0, 45, 90, 135]
+
+lbp:                           # D-008 / D-014
+  scales: [[8, 1], [16, 2]]
+  compact: true
+
+dct:                           # D-009
+  block: 8
+  feature_quality: 50
+  stats_qualities: [10, 50, 90]
+  energy_fraction: 0.90
+
+mask:                          # RF-18 (E5b)
+  channel: V
+  se_size: 5
+  min_cover: 0.05
+  max_cover: 0.95
+  min_block_cover: 0.5
+
+grouping:                      # D-017 / D-018 (phash da imagem canonica, minimo sobre as 8 versoes diedrais)
+  tau: 12                       # vale do histograma de distancias (10-12 bits); 14 junta cenas diferentes
+  max_group_frac: 0.03
+  near_duplicate: 6             # quase-duplicatas com rotulos diferentes ate 6 bits sao removidas
+  leak_report_bits: 10
+
+splits:                        # D-003 / secao 5.3
+  n_splits: 20
+  train_folds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+  val_folds: [14, 15, 16]
+  test_folds: [17, 18, 19]
+  file: experiments/splits.json
+
+post:                          # secao 9.1
+  var_threshold: 1.0e-10
+  corr_threshold: 0.95
+  pca_variance: 0.95
+
+cv:
+  n_splits: 5
+  nested_outer: 5
+  nested_repeats: 3
+  nested_inner: 3
+
+bootstrap:
+  n: 1000
+
+grids:                         # secao 9.2
+  knn:
+    n_neighbors: [1, 3, 5, 7, 9, 11, 15]
+    metric: [euclidean, manhattan, cosine]
+    weights: [uniform, distance]
+  svm_linear:
+    C: [0.1, 1, 10, 100]
+    class_weight: [null, balanced]
+  svm_rbf:
+    C: [0.1, 1, 10, 100]
+    gamma: [scale, 0.001, 0.01, 0.1]
+    class_weight: [null, balanced]
+
+paths:
+  cache: experiments/cache
+  results: experiments/results
+  figures: experiments/figures
+  eda: experiments/eda
+  final_model: experiments/final_model.joblib

@@ -1,0 +1,34 @@
+{
+  "augmentation_counts": {
+    "rotation": 721,
+    "none": 693,
+    "shear": 180
+  },
+  "augmented_frac_bhd": 0.853219696969697,
+  "images_in_multi_groups": 1310,
+  "removed_by_reason": {
+    "quase_duplicata_rotulo_conflitante": 5
+  },
+  "residual_audit": {
+    "within_group_p50": 0.07465277777777779,
+    "within_group_p90": 0.10685763888888891,
+    "n_eval_below_p90": 1,
+    "n_eval": 478
+  },
+  "n_images_raw": 1599,
+  "n_images_final": 1594,
+  "n_non_square": 0,
+  "near_duplicate_pairs": 1883,
+  "near_duplicate_cross_source": 697,
+  "near_duplicate_conflicting_labels": 0,
+  "tau": 12,
+  "largest_group": 15,
+  "n_groups": 623,
+  "test_frac_within_10_bits": 0.0,
+  "blockiness_mean_by_source": {
+    "BHD": 1.0071880502527046,
+    "BU": 1.00827372610363,
+    "EILAT": 0.9945386349387424
+  },
+  "image_size": 64
+}

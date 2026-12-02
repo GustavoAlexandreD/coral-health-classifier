@@ -1,0 +1,16 @@
+model,C,gamma,class_weight,pca,n_neighbors,metric,weights,score
+svm_rbf,10.0,0.001,balanced,False,,,,0.726549497691536
+svm_rbf,10.0,0.001,balanced,False,,,,0.6901196506671096
+svm_rbf,10.0,0.001,,False,,,,0.6216216216216216
+svm_rbf,10.0,0.01,,False,,,,0.7462767418439283
+knn,,,,False,5.0,cosine,distance,0.5512376901850585
+svm_rbf,1.0,0.001,balanced,False,,,,0.5702570074506669
+svm_rbf,100.0,scale,,False,,,,0.6871892440385592
+svm_rbf,10.0,0.001,balanced,False,,,,0.7240343106096722
+svm_rbf,10.0,0.001,balanced,False,,,,0.6693233436999341
+svm_rbf,1.0,0.001,balanced,False,,,,0.7140199854010923
+svm_rbf,1.0,scale,balanced,False,,,,0.6214747219342868
+svm_rbf,1.0,0.001,balanced,False,,,,0.6276560519440205
+svm_rbf,10.0,0.001,balanced,False,,,,0.6643765146972559
+knn,,,,False,7.0,cosine,distance,0.6745303382030382
+svm_rbf,1.0,0.001,balanced,False,,,,0.7244116529348038

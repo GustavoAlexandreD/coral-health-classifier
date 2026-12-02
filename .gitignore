@@ -1,0 +1,28 @@
+# C9: imagens nao sao versionadas
+data/raw/
+data/_download/
+
+# caches e artefatos grandes
+experiments/cache/
+experiments/results/preds_*.npz
+# experiments/final_model.joblib e versionado: o dashboard hospedado precisa dele
+
+# ambiente
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+
+# LaTeX
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.bbl
+paper/*.blg
+slides/*.aux
+slides/*.log
+slides/*.nav
+slides/*.out
+slides/*.snm
+slides/*.toc

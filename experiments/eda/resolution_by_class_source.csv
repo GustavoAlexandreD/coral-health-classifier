@@ -1,0 +1,7 @@
+label,source_dataset,n,width_min,width_median,width_max,height_min,height_median,height_max,side_min,side_median,side_max,non_square
+bleached,BHD,371,227,227.0,227,227,227.0,227,227,227.0,227,0
+bleached,BU,134,227,227.0,227,227,227.0,227,227,227.0,227,0
+dead,BHD,148,227,227.0,227,227,227.0,227,227,227.0,227,0
+dead,EILAT,280,64,64.0,64,64,64.0,64,64,64.0,64,0
+healthy,BHD,537,227,227.0,227,227,227.0,227,227,227.0,227,0
+healthy,BU,124,227,227.0,227,227,227.0,227,227,227.0,227,0

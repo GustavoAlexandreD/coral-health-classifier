@@ -1,0 +1,20 @@
+# Mapeamento dos nomes do dataset para os nomes canonicos (gate G0, secao 5.1 da spec).
+# Confirmado em T-02 (2026-12-02) sobre a revisao fixada em pipeline.yaml:
+#   nomes de arquivo no formato label_dataset_ID.ext, com dataset em minusculas
+#   (hbd, bu, eilat) e as imagens do EILAT em .jpg (as demais em .png).
+
+classes: [healthy, bleached, dead]   # ordem canonica (indice = rotulo numerico)
+
+label_map:
+  healthy: healthy
+  unhealthy: bleached
+  bleached: bleached
+  dead: dead
+
+source_map:
+  hbd: BHD
+  bhd: BHD
+  bu: BU
+  eilat: EILAT
+
+sources: [BU, BHD, EILAT]

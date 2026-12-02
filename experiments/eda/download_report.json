@@ -1,0 +1,19 @@
+{
+  "repo_id": "kuwaak/coral-health-classification",
+  "revision": "f7a6aed975489a70296805af15138dc53def629d",
+  "license": "cc",
+  "archive": "total_dataset.zip",
+  "counts": {
+    "dead_EILAT": 280,
+    "dead_BHD": 150,
+    "healthy_BU": 124,
+    "healthy_BHD": 537,
+    "bleached_BU": 134,
+    "bleached_BHD": 374
+  },
+  "extensions": {
+    ".jpg": 280,
+    ".png": 1319
+  },
+  "matches_card": true
+}

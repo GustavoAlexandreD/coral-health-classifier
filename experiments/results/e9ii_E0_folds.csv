@@ -1,0 +1,16 @@
+model,C,gamma,class_weight,pca,score
+svm_rbf,1,scale,balanced,False,0.7407754276427326
+svm_rbf,1,scale,balanced,False,0.7787613754846285
+svm_rbf,1,scale,balanced,False,0.6738202695649504
+svm_rbf,1,scale,balanced,False,0.7276162990448705
+svm_rbf,1,scale,balanced,False,0.6419662985127881
+svm_rbf,1,scale,balanced,False,0.6135176624793728
+svm_rbf,1,scale,balanced,False,0.6956130574364582
+svm_rbf,1,scale,balanced,False,0.7023996198622001
+svm_rbf,1,scale,balanced,False,0.7846550369322646
+svm_rbf,1,scale,balanced,False,0.7163720538720538
+svm_rbf,1,scale,balanced,False,0.721604557739577
+svm_rbf,1,scale,balanced,False,0.7123068167315186
+svm_rbf,1,scale,balanced,False,0.6698714096863357
+svm_rbf,1,scale,balanced,False,0.6964383561643835
+svm_rbf,1,scale,balanced,False,0.7686653959751837

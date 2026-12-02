@@ -1,0 +1,7 @@
+by,value,n,size,frac_upscaled,frac_same,frac_downscaled
+label,bleached,505,64,0.0,0.0,1.0
+label,dead,428,64,0.0,0.6542056074766355,0.34579439252336447
+label,healthy,661,64,0.0,0.0,1.0
+source_dataset,BHD,1056,64,0.0,0.0,1.0
+source_dataset,BU,258,64,0.0,0.0,1.0
+source_dataset,EILAT,280,64,0.0,1.0,0.0

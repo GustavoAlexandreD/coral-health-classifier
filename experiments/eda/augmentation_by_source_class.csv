@@ -1,0 +1,7 @@
+source_dataset,label,none,rotation,shear
+BHD,bleached,8,232,131
+BHD,dead,50,49,49
+BHD,healthy,97,440,0
+BU,bleached,134,0,0
+BU,healthy,124,0,0
+EILAT,dead,280,0,0

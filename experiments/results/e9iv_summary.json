@@ -1,0 +1,22 @@
+{
+  "E0": {
+    "params": {
+      "model": "svm_rbf",
+      "C": 10,
+      "gamma": "scale",
+      "class_weight": null,
+      "pca": false
+    },
+    "oof_f1": 0.7727115327428041
+  },
+  "E3": {
+    "params": {
+      "model": "svm_rbf",
+      "C": 0.1,
+      "gamma": "scale",
+      "class_weight": null,
+      "pca": false
+    },
+    "oof_f1": 0.8546327870920978
+  }
+}

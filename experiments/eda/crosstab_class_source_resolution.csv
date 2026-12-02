@@ -1,0 +1,7 @@
+label,source_dataset,"[64, 96)","[192, 256)"
+bleached,BHD,0,371
+bleached,BU,0,134
+dead,BHD,0,148
+dead,EILAT,280,0
+healthy,BHD,0,537
+healthy,BU,0,124

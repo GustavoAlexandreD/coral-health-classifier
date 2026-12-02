@@ -1,0 +1,65 @@
+{
+  "chosen_size": 64,
+  "default": 128,
+  "fallback": 64,
+  "rule": "> 25% de alguma classe ou fonte com s < 128 -> 64",
+  "worst_group": "source_dataset=EILAT",
+  "worst_frac_upscaled": 1.0,
+  "frac_upscaled_at_chosen": 0.0,
+  "table": [
+    {
+      "by": "label",
+      "value": "bleached",
+      "n": 505,
+      "size": 128,
+      "frac_upscaled": 0.0,
+      "frac_same": 0.0,
+      "frac_downscaled": 1.0
+    },
+    {
+      "by": "label",
+      "value": "dead",
+      "n": 428,
+      "size": 128,
+      "frac_upscaled": 0.6542056074766355,
+      "frac_same": 0.0,
+      "frac_downscaled": 0.34579439252336447
+    },
+    {
+      "by": "label",
+      "value": "healthy",
+      "n": 661,
+      "size": 128,
+      "frac_upscaled": 0.0,
+      "frac_same": 0.0,
+      "frac_downscaled": 1.0
+    },
+    {
+      "by": "source_dataset",
+      "value": "BHD",
+      "n": 1056,
+      "size": 128,
+      "frac_upscaled": 0.0,
+      "frac_same": 0.0,
+      "frac_downscaled": 1.0
+    },
+    {
+      "by": "source_dataset",
+      "value": "BU",
+      "n": 258,
+      "size": 128,
+      "frac_upscaled": 0.0,
+      "frac_same": 0.0,
+      "frac_downscaled": 1.0
+    },
+    {
+      "by": "source_dataset",
+      "value": "EILAT",
+      "n": 280,
+      "size": 128,
+      "frac_upscaled": 1.0,
+      "frac_same": 0.0,
+      "frac_downscaled": 0.0
+    }
+  ]
+}

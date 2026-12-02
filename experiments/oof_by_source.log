@@ -1,0 +1,10 @@
+E0 {'params': {'model': 'svm_rbf', 'C': 10, 'gamma': 'scale', 'class_weight': None, 'pca': False}, 'oof_f1': 0.7727115327428041}
+E3 {'params': {'model': 'svm_rbf', 'C': 0.1, 'gamma': 'scale', 'class_weight': None, 'pca': False}, 'oof_f1': 0.8546327870920978}
+experiment         E0    E3
+source label               
+BHD    bleached  0.73  0.86
+       dead      0.28  0.20
+       healthy   0.84  0.97
+BU     bleached  0.73  0.82
+       healthy   0.85  0.96
+EILAT  dead      0.96  0.99

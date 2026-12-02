@@ -1,0 +1,406 @@
+\documentclass[12pt]{article}
+
+% Modelo SBC: copie sbc-template.sty e sbc.bst (pacote oficial da SBC) para esta pasta,
+% ou use o modelo "SBC Conferences Template" no Overleaf.
+\usepackage{sbc-template}
+\usepackage{graphicx,url}
+\usepackage[brazil]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{multirow}
+
+\graphicspath{{figures/}}
+\sloppy
+
+\title{Classifica\c{c}\~ao da Sa\'ude de Corais com Processamento Cl\'assico de Imagens:\\
+o que as caracter\'isticas manuais acrescentam e quanto vem de atalhos do dataset}
+
+\author{Autores do grupo\inst{1}}
+
+\address{Curso de Ci\^encia da Computa\c{c}\~ao -- Universidade Estadual do Cear\'a (UECE)\\
+  Fortaleza -- CE -- Brasil
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+We classify underwater coral images as healthy, bleached or dead with a classical pipeline whose image
+processing techniques (area resizing, white balance, colour conversion, spatial filters, block DCT with JPEG
+quantization and Huffman coding, entropy, GLCM, LBP, Otsu and morphology) are implemented by hand in NumPy and
+fed to KNN and SVM classifiers. The dataset embeds rotated and sheared copies of its own images, which a plain
+perceptual hash misses; a first evaluation reached 0.97 macro-F1 because of this leakage. After undoing the
+augmentations geometrically and grouping copies with a rotation- and flip-invariant hash, grouped
+cross-validation gives 0.855 macro-F1 for the hand-crafted features against 0.773 for raw pixels, with clear
+gains on healthy versus bleached corals. The 239-image test set is too small to separate the two (0.72 vs.\ 0.79,
+paired 95\% CI of the difference $[-0.18, 0.04]$). No model reliably recognizes dead corals outside the single source that
+contains them at 64$\times$64 pixels: the ``dead'' class is largely learned as a source shortcut.
+\end{abstract}
+
+\begin{resumo}
+Classificamos imagens subaquáticas de corais em saudáveis, branqueados e mortos com um pipeline clássico cujas
+técnicas de processamento de imagens (redimensionamento por área, balanço de branco, conversão de cor, filtros
+espaciais, DCT em blocos com quantização JPEG e código de Huffman, entropia, GLCM, LBP, Otsu e morfologia) são
+implementadas manualmente em NumPy e alimentam classificadores KNN e SVM. O dataset contém cópias rotacionadas e
+cisalhadas das próprias imagens, que um hash perceptual simples não detecta; uma primeira avaliação chegou a
+F1 macro de 0,97 por causa desse vazamento. Desfazendo os aumentos geometricamente e agrupando as cópias com um
+hash invariante a rotações e espelhos, a validação cruzada agrupada dá F1 macro de 0,855 para as
+características manuais contra 0,773 dos pixels crus, com ganho claro entre saudáveis e branqueados. O teste, de
+239 imagens, é pequeno demais para separar os dois (0,72 contra 0,79; IC 95\% pareado da diferença
+$[-0{,}18;\ 0{,}04]$). Nenhum modelo reconhece de forma confiável corais mortos fora da única fonte que os traz em 64$\times$64
+pixels: a classe ``morto'' é aprendida em grande parte como um atalho de fonte.
+\end{resumo}
+
+\section{Introdu\c{c}\~ao}
+
+O branqueamento em massa de corais, causado principalmente por ondas de calor marinhas, tornou-se recorrente nas
+\'ultimas d\'ecadas \cite{hughes2017}. Monitorar recifes em larga escala exige triagem autom\'atica de imagens
+subaqu\'aticas, e a primeira pergunta \'e simples: o coral na imagem est\'a saud\'avel, branqueado ou morto?
+
+Este trabalho constr\'oi um classificador para essas tr\^es classes usando apenas t\'ecnicas cl\'assicas de
+Processamento de Imagens, implementadas manualmente em NumPy: redimensionamento por m\'edia de \'area, balan\c{c}o de
+branco, convers\~ao de cor, filtros espaciais, DCT em blocos com quantiza\c{c}\~ao JPEG e c\'odigo de Huffman,
+descritores de cor, entropia, GLCM e LBP, e segmenta\c{c}\~ao por Otsu e morfologia. As caracter\'isticas alimentam
+KNN e SVM \cite{cover1967,cortes1995}, treinados com scikit-learn \cite{pedregosa2011}.
+
+Mais do que obter um n\'umero alto, o objetivo \'e medir com honestidade o que cada etapa acrescenta. O dataset
+usado combina tr\^es fontes com resolu\c{c}\~oes e classes diferentes e cont\'em c\'opias aumentadas das mesmas
+imagens, o que cria dois riscos conhecidos: vazamento entre treino e teste \cite{kaufman2012} e aprendizado por
+atalho \cite{geirhos2020}. As contribui\c{c}\~oes s\~ao: (i) um pipeline cl\'assico completo, aplicado a todas as
+imagens e validado contra implementa\c{c}\~oes de refer\^encia; (ii) a detec\c{c}\~ao e a corre\c{c}\~ao de
+aumentos geom\'etricos embutidos no dataset (rota\c{c}\~ao e cisalhamento com cantos pretos), que inflavam os
+resultados; (iii) um protocolo com divis\~ao agrupada por similaridade, ICs por bootstrap por grupo e
+experimentos de controle de atalhos; e (iv) um estudo de hiperpar\^ametros e de abla\c{c}\~ao por grupo de
+caracter\'isticas.
+
+\section{Dados}
+\label{sec:dados}
+
+O dataset \texttt{kuwaak/coral-health-classification} \cite{dataset} re\'une imagens de tr\^es fontes, aqui
+chamadas BU, BHD e EILAT. O r\'otulo e a fonte v\^em do nome do arquivo; o r\'otulo \textit{unhealthy} foi mapeado
+para branqueado. A Tabela~\ref{tab:dados} mostra a composi\c{c}\~ao ap\'os a limpeza. A an\'alise explorat\'oria
+encontrou tr\^es fatos que moldam todo o protocolo.
+
+\begin{table}[ht]
+\centering
+\caption{Imagens por classe e fonte ap\'os a limpeza, resolu\c{c}\~ao nativa e aumentos detectados.}
+\label{tab:dados}
+\begin{tabular}{lrrrr}
+\toprule
+Classe & BU (227$^2$) & BHD (227$^2$) & EILAT (64$^2$, JPEG) & Total \\
+\midrule
+Saudável   & 124 & 537 (440 rot.)            & 0   & 661 \\
+Branqueado & 134 & 371 (232 rot., 131 cis.)  & 0   & 505 \\
+Morto      & 0   & 148 (49 rot., 49 cis.)    & 280 & 428 \\
+\midrule
+Total      & 258 & 1056                       & 280 & 1594 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Fonte e classe se confundem.} Todo o EILAT (recortes de 64$\times$64 de levantamentos do Mar Vermelho
+\cite{shihavuddin2013}) \'e de corais mortos, e o BU n\~ao tem mortos. A resolu\c{c}\~ao nativa sozinha j\'a
+identifica a fonte, e a fonte sozinha separa boa parte dos mortos. Por isso as imagens s\~ao trabalhadas em
+64$\times$64 (nenhuma \'e ampliada; as de 227 s\~ao reduzidas por m\'edia de \'area, sem o \textit{aliasing} da
+amostragem simples), e os experimentos E9 medem explicitamente o atalho.
+
+\textbf{O dataset contém cópias aumentadas.} Das 1056 imagens BHD, 721 são cópias rotacionadas e 180 são
+cópias cisalhadas de outras imagens, com cantos pretos (85\% da fonte; Figura~\ref{fig:derot}). O tipo de aumento
+depende da classe: o cisalhamento só aparece em branqueados e mortos, e 440 dos 537 saudáveis são rotacionados.
+Agrupadas pela distância da Seção~\ref{sec:derot}, as 1594 imagens formam só 623 cenas distintas, e 1310 imagens
+têm ao menos uma cópia. O phash da imagem original não liga essas cópias: 86\% dos pares de cópias ficam a mais
+de 20 bits de distância, e só 4\% cairiam no limiar $\tau = 8$ previsto inicialmente. Uma primeira rodada de
+experimentos com essa divisão chegou a F1 macro de 0,97 no teste; o número era vazamento e foi descartado.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{derotation_examples.png}
+\caption{Cópias aumentadas do BHD (em cima) e a imagem canônica recuperada pela desrotação (embaixo): quatro
+rotações e quatro cisalhamentos.}
+\label{fig:derot}
+\end{figure}
+
+\textbf{C\'opias atravessam fontes e r\'otulos.} Imagens do BU reaparecem no BHD, \`as vezes rotacionadas, e h\'a
+c\'opias da mesma cena com r\'otulos diferentes (morto e branqueado). Sem tratar isso, a mesma cena cai no treino e
+no teste.
+
+\section{M\'etodo}
+
+\subsection{Pr\'e-processamento}
+
+Cada imagem passa por: (1) corte central quadrado; (2) \textbf{desrota\c{c}\~ao} (Se\c{c}\~ao~\ref{sec:derot});
+(3) redimensionamento para 64$\times$64 por m\'edia de \'area, implementado como $W_h\,I\,W_w^\top$ com matrizes de
+pesos de cobertura fracion\'aria; (4) balan\c{c}o de branco \textit{Gray World} \cite{buchsbaum1980}, que escala
+cada canal pela raz\~ao entre a m\'edia global e a m\'edia do canal; (5) convers\~ao para HSV (matiz em graus) e
+para cinza (BT.601, quantizado em 8 bits). Variantes opcionais testadas nos experimentos: filtro gaussiano
+5$\times$5 ($\sigma=1$), mediana 3$\times$3, equaliza\c{c}\~ao de histograma do canal V e m\'ascara do coral
+(limiar de Otsu \cite{otsu1979} em V seguido de abertura e fechamento com disco de raio 2; o lado do limiar que
+cobre o centro da imagem \'e tomado como coral).
+
+\subsection{Desrota\c{c}\~ao e c\'opias (decis\~ao D-018)}
+\label{sec:derot}
+
+Uma imagem rotacionada por $\theta$ e reduzida para caber no quadrado deixa quatro tri\^angulos pretos nos cantos.
+Os pontos extremos do conte\'udo (n\~ao preto) s\~ao os v\'ertices do quadrado girado: a aresta entre o v\'ertice
+de cima e o da direita d\'a $\theta$, e a m\'edia das quatro arestas d\'a o lado. Quando os v\'ertices n\~ao formam
+um quadrado, $\theta$ sai da fra\c{c}\~ao preta encostada nas bordas, $f = 2p(s-p)/s^2$, com
+$p = s(1-\sqrt{1-2f})/2$ e $\theta = \arctan(p/(s-p))$. O quadrado de conte\'udo \'e ent\~ao reamostrado por
+interpola\c{c}\~ao bilinear com margem de 3\%. No cisalhamento (dois cantos opostos pretos), as bordas laterais do
+paralelogramo s\~ao ajustadas por m\'inimos quadrados e o trecho v\'alido de cada linha \'e reamostrado para a
+largura toda.
+
+A imagem can\^onica alimenta o hash perceptual (phash \cite{zauner2010}: redu\c{c}\~ao para 32$\times$32, DCT
+inteira, bloco 8$\times$8 de baixa frequ\^encia comparado \`a mediana). A dist\^ancia entre duas imagens \'e o
+m\'inimo da dist\^ancia de Hamming sobre as 8 vers\~oes diedrais (rota\c{c}\~oes de 90$^\circ$ e espelhos).
+Imagens a at\'e $\tau$ bits ficam no mesmo grupo (componentes conexas), e quase-duplicatas a at\'e 6 bits com
+r\'otulos diferentes s\~ao removidas.
+
+\subsection{Caracter\'isticas}
+
+O vetor tem 115 dimens\~oes em seis grupos, todos calculados manualmente:
+\begin{itemize}
+\item \textbf{Cor (55):} histogramas de 16 bins de H (ponderado por S), S e V; m\'edia circular do matiz
+  ($\cos$, $\sin$) e desvio circular $\sqrt{-2\ln R}$; m\'edia e desvio de S e V.
+\item \textbf{Estat\'istica (6):} assimetria e curtose de S, V e cinza.
+\item \textbf{Entropia (6):} entropia de Shannon do cinza, H, S e V; m\'edia e desvio da entropia local em blocos
+  16$\times$16.
+\item \textbf{Textura (36):} GLCM sim\'etrica com 32 n\'iveis, $d=1$ e 4 \^angulos (contraste, homogeneidade,
+  energia, correla\c{c}\~ao) \cite{haralick1973}; LBP uniforme $(P,R) = (8,1)$ e $(16,2)$ \cite{ojala2002}, o
+  segundo compactado em 10 bins.
+\item \textbf{Frequ\^encia e compress\~ao (9):} DCT 8$\times$8 por matriz ($C\,B\,C^\top$); fra\c{c}\~ao da
+  energia AC nas bandas baixa, m\'edia e alta (zigue-zague 1--5, 6--20, 21--63) e suas raz\~oes; fra\c{c}\~ao de
+  coeficientes que concentra 90\% da energia; m\'edia e desvio dos coeficientes AC; bits por pixel do c\'odigo de
+  Huffman \cite{huffman1952} dos coeficientes quantizados com a tabela JPEG \cite{wallace1992} em $q=50$.
+\item \textbf{Bordas (3):} densidade de bordas (Sobel com limiar de Otsu), m\'edia e desvio da magnitude do
+  gradiente.
+\end{itemize}
+
+Cada fun\c{c}\~ao manual tem teste de equival\^encia contra uma refer\^encia usada s\'o nos testes:
+\texttt{cv2.resize}, \texttt{cv2.cvtColor}, \texttt{cv2.GaussianBlur}, \texttt{cv2.Sobel},
+\texttt{cv2.equalizeHist}, \texttt{scipy.fft.dctn}, \texttt{skimage.feature.graycomatrix} e
+\texttt{local\_binary\_pattern}, \texttt{skimage.filters.threshold\_otsu}. A an\'alise de compress\~ao
+(PSNR, taxa de compress\~ao e Huffman em $q=10,50,90$) roda sobre todas as imagens.
+
+\subsection{Modelos e hiperpar\^ametros}
+
+O pipeline de classifica\c{c}\~ao \'e: remo\c{c}\~ao de caracter\'isticas constantes; filtro de correla\c{c}\~ao
+(mant\'em uma de cada par com $|r|>0{,}95$); padroniza\c{c}\~ao; PCA opcional (95\% da vari\^ancia); classificador.
+Todas as etapas s\~ao ajustadas s\'o nos dados de treino de cada dobra. As grades s\~ao:
+\begin{itemize}
+\item \textbf{KNN:} $k \in \{1,3,5,7,9,11,15\}$, dist\^ancia euclidiana, Manhattan ou cosseno, pesos uniformes ou
+  pela dist\^ancia;
+\item \textbf{SVM linear:} $C \in \{0{,}1, 1, 10, 100\}$, com ou sem pesos balanceados por classe;
+\item \textbf{SVM RBF:} mesmos $C$ e $\gamma \in \{\textit{scale}, 0{,}001, 0{,}01, 0{,}1\}$.
+\end{itemize}
+KNN \'e o modelo mais simples baseado em similaridade e serve para ver se a geometria do espa\c{c}o de
+caracter\'isticas j\'a separa as classes. A SVM maximiza a margem e, com kernel RBF, captura fronteiras n\~ao
+lineares com poucos par\^ametros, adequada a 1{,}6 mil amostras e 115 dimens\~oes. O crit\'erio \'e o F1 macro,
+porque as classes s\~ao desbalanceadas; em empate, vence o modelo mais simples (SVM linear $<$ KNN $<$ SVM RBF).
+
+\subsection{Protocolo}
+
+A divis\~ao \'e estratificada e agrupada (StratifiedGroupKFold em 20 dobras: 14 para treino, 3 para valida\c{c}\~ao
+e 3 para teste), de modo que nenhum grupo de similaridade aparece em dois conjuntos. A busca em grade usa
+valida\c{c}\~ao cruzada agrupada de 5 dobras no treino; o modelo escolhido \'e reajustado em treino + valida\c{c}\~ao
+e avaliado uma \'unica vez no teste. O IC de 95\% do F1 macro vem de 1000 reamostragens bootstrap por grupo
+\cite{efron1993}, e as diferen\c{c}as entre experimentos usam bootstrap pareado. Os experimentos s\~ao: E0 (pixels
+crus RGB 32$\times$32); E1--E5a (adi\c{c}\~ao incremental dos grupos); E5b (vetor dentro da m\'ascara); E5c
+(abla\c{c}\~ao deixando um grupo de fora); E6 (sem Gray World); E7 (KNN $\times$ SVM, com e sem PCA); E8 (filtros);
+E9 (atalhos: classificador trivial com fonte, tamanho e brilho; s\'o BHD com valida\c{c}\~ao cruzada aninhada
+\cite{varma2006}; erro por fonte); E10 (sem desrota\c{c}\~ao).
+
+\section{Resultados}
+
+\subsection{Transformações e análise descritiva}
+
+A Figura~\ref{fig:tecnicas} mostra as transformações aplicadas a quatro imagens. A inspeção das galerias de 20
+imagens por técnica (notebook 02) indicou que o \textit{Gray World} remove a dominante azul-esverdeada, mas
+corrige demais quando a água domina a cena: corais brancos ficam rosados, o que apaga parte da pista de cor dos
+branqueados. A máscara de Otsu segue as regiões mais claras e caiu no \textit{fallback} (imagem inteira) em uma
+única imagem.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{technique_grid.png}
+\caption{Técnicas manuais aplicadas a um saudável rotacionado, um branqueado cisalhado, um morto do BHD e um morto
+do EILAT (linhas).}
+\label{fig:tecnicas}
+\end{figure}
+
+Na análise de compressão (DCT 8$\times$8, quantização JPEG e Huffman sobre todas as 1594 imagens), os mortos são
+os mais compressíveis: em $q=10$, a taxa de compressão média é 13,8 contra 11,9 dos branqueados e 11,5 dos
+saudáveis, e o PSNR em $q=50$ é 30,3~dB contra 28,9 e 28,7. A diferença, porém, vem do EILAT, cujas imagens
+nativas de 64$\times$64 são mais borradas (taxa de 14,6 em $q=10$). Dentro do BHD, as três classes ficam entre
+11,6 e 12,3. Os saudáveis são sempre os menos compressíveis, coerente com mais detalhe e cor. A energia relativa
+da banda baixa da DCT não difere entre mortos e as demais classes no treino (H1 não confirmada: diferenças de
+$-0{,}003$ e $-0{,}007$, ICs contendo zero).
+
+\subsection{Classificação}
+
+A Tabela~\ref{tab:res} resume os experimentos, e a Figura~\ref{fig:f1} mostra o F1 do teste com IC e a média da
+validação cruzada. Há duas leituras que precisam ser feitas juntas.
+
+\begin{table}[ht]
+\centering
+\caption{F1 macro: média da validação cruzada agrupada no treino (VC), validação e teste (IC 95\% por
+bootstrap por grupo). Todos os melhores modelos são SVM RBF, exceto E9i (SVM linear).}
+\label{tab:res}
+\small
+\begin{tabular}{llrrrr}
+\toprule
+Id & Entrada & Dim. & VC & Valid. & Teste [IC 95\%] \\
+\midrule
+E0   & pixels crus RGB 32$\times$32          & 3072 & 0,773 & 0,864 & 0,789 [0,68; 0,88] \\
+E1   & cor                                    & 55   & 0,843 & 0,840 & 0,697 [0,59; 0,80] \\
+E2   & + estatística + entropia               & 67   & 0,850 & 0,837 & 0,754 [0,64; 0,86] \\
+E3   & + textura                              & 103  & \textbf{0,855} & 0,808 & 0,718 [0,60; 0,82] \\
+E4   & + frequência                           & 112  & 0,847 & 0,823 & 0,720 [0,60; 0,83] \\
+E5a  & + bordas (vetor completo)              & 115  & 0,848 & 0,866 & 0,762 [0,64; 0,87] \\
+E5b  & E5a dentro da máscara                  & 115  & 0,829 & 0,849 & 0,766 [0,67; 0,86] \\
+E6   & E5a sem Gray World                     & 115  & 0,828 & 0,850 & 0,796 [0,69; 0,89] \\
+E8a  & E3 + gaussiano                         & 103  & 0,842 & 0,808 & 0,761 [0,65; 0,86] \\
+E8b  & E3 + mediana                           & 103  & \textbf{0,861} & 0,831 & 0,764 [0,66; 0,86] \\
+E8c  & E3 + equalização de V                  & 103  & 0,835 & 0,804 & 0,761 [0,65; 0,86] \\
+E10  & E3 sem desrotação                      & 103  & 0,854 & 0,880 & 0,778 [0,68; 0,86] \\
+E10' & E0 sem desrotação                      & 3072 & 0,790 & 0,859 & 0,771 [0,67; 0,86] \\
+E9i  & trivial: fonte, tamanho, brilho        & 6    & 0,656 & 0,715 & 0,632 [0,54; 0,73] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.9\textwidth]{experiments_f1.png}
+\caption{F1 macro no teste (barras, IC 95\%) e média da validação cruzada (pontos).}
+\label{fig:f1}
+\end{figure}
+
+\textbf{Na validação cruzada}, todas as entradas com características manuais (0,83--0,86) ficam acima dos pixels
+crus (0,77), e o classificador trivial fica em 0,66. A VC usa 1116 imagens em 437 grupos e tem desvio entre
+dobras de 0,015 a 0,05. \textbf{No teste}, as entradas manuais ficam entre 0,70 e 0,80 e o E0 em 0,79, com ICs de
+largura próxima de 0,2. A diferença pareada entre a melhor entrada pela VC (E3) e o E0 é $-0{,}07$ com IC
+$[-0{,}18;\ 0{,}04]$: o teste não confirma nem refuta o ganho (objetivo G2 não comprovado).
+
+A Figura~\ref{fig:recall} explica a divergência. Nas predições fora da dobra da VC, as características manuais
+acertam mais saudáveis (0,96--0,97 contra 0,84--0,85 do E0) e branqueados (0,82--0,86 contra 0,73), nas duas
+fontes. Já os mortos do BHD quase não são reconhecidos por nenhum modelo (0,20 para E3 e 0,28 para E0), enquanto
+os mortos do EILAT chegam a 0,96--0,99. No teste, os 24 mortos do BHD são só 7 cenas; o E0 acertou 15 deles e o
+E3 nenhum (Figura~\ref{fig:conf}). Trocando só as predições dessas 24 imagens pelas do E0, o F1 do E3 no teste
+sobe de 0,718 para 0,791, acima do E0 (0,789): essa célula, de 7 cenas, explica toda a diferença no teste.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.78\textwidth]{e9iv_recall_by_source.png}
+\caption{Recall por fonte e classe nas predições fora da dobra da VC agrupada no treino (E0: pixels crus; E3:
+cor, estatística, entropia e textura).}
+\label{fig:recall}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{confusion_by_source_best.png}
+\caption{Matriz de confusão do E3 no teste, por fonte. Os mortos do BHD são classificados como branqueados ou
+saudáveis.}
+\label{fig:conf}
+\end{figure}
+
+\subsection{Atalhos de fonte (E9, H3, H4)}
+
+O classificador trivial, que só conhece a fonte, o tamanho e o brilho médio, chega a 0,632 no teste e acerta
+todos os mortos do EILAT. O E4 supera o trivial por 0,088, com IC $[-0{,}0005;\ 0{,}164]$, no limite da
+significância (H3 inconclusiva). Para medir o desempenho sem o atalho, o E9(ii) repete o protocolo só com o BHD,
+em validação cruzada aninhada agrupada (5 dobras externas $\times$ 3 repetições, 3 internas): E0 obtém
+$0{,}710 \pm 0{,}047$, E4 $0{,}731 \pm 0{,}052$ e E5b (com máscara) $0{,}668 \pm 0{,}057$. A diferença E4 $-$ E0
+é pequena mas consistente ($+0{,}022$, IC $[0{,}002;\ 0{,}042]$, positiva em 11 de 15 dobras); a máscara piora
+($-0{,}042$, IC $[-0{,}063;\ -0{,}021]$). Assim, H4 (as características manuais superam os pixels crus dentro de
+uma única fonte) vale para o vetor sem máscara e é refutada para a variante com máscara.
+
+\subsection{Estudo de hiperparâmetros e escolha do modelo}
+
+A Figura~\ref{fig:hiper} mostra a sensibilidade do E3. Na SVM RBF, toda a região com $\gamma \le 0{,}01$ ou
+$\gamma = \textit{scale}$ (igual a $1/(d\cdot\mathrm{Var}(X))$) fica entre 0,82 e 0,86, em qualquer $C$; com
+$\gamma = 0{,}1$ o kernel fica local demais e o F1 cai para 0,20--0,50. O ótimo ($C = 0{,}1$,
+$\gamma = \textit{scale}$) é uma fronteira suave e fortemente regularizada, adequada a um problema com muitas
+cópias por cena, em que ajustar demais cada cena não generaliza. No KNN, o F1 da VC cresce com $k$ (de 0,77 com
+$k=1$ para 0,82 com $k=15$), e as três métricas se comportam de forma parecida. $k$ pequeno decide pela cena mais
+parecida, e, como a VC é agrupada, a cena mais parecida nunca é uma cópia da imagem testada. O E7 comparou as
+famílias sobre o E3: SVM 0,855 contra KNN 0,823 na VC, e o PCA (95\% da variância) não ajudou nenhuma das duas
+(0,854 e 0,817). A SVM RBF foi escolhida em todas as entradas pela VC.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.48\textwidth]{sensitivity_svm_c_gamma_best.png}\hfill
+\includegraphics[width=0.48\textwidth]{sensitivity_knn_k_best.png}
+\caption{Sensibilidade aos hiperparâmetros (E3). Esquerda: F1 macro da VC da SVM RBF por $C$ e $\gamma$ (melhor
+peso de classe em cada célula). Direita: F1 do KNN por $k$ e métrica (VC) e na validação.}
+\label{fig:hiper}
+\end{figure}
+
+O modelo final serializado é o de maior F1 na VC entre as entradas e variações: E8b (E3 com mediana 3$\times$3
+antes das características, SVM RBF com $C = 10$, $\gamma = \textit{scale}$, pesos balanceados), com 0,861 na VC e
+0,764 no teste, reajustado em treino + validação.
+
+\subsection{Ablação e variações de pré-processamento}
+
+Na ablação deixando um grupo de fora (E5c, Figura~\ref{fig:abl}), só a cor tem queda clara na VC (0,033); a
+entropia contribui pouco (0,010), e estatística, frequência e bordas quase nada ($\le 0{,}003$). Remover a
+textura até melhora a VC em 0,013, o que sugere redundância com a cor e a entropia depois do filtro de
+correlação. As quedas no teste ($\approx$0,04) têm ICs que incluem zero. O \textit{Gray World} ganha 0,020 na VC
+(E5a contra E6) e perde 0,034 no teste (IC $[-0{,}115;\ 0{,}048]$): efeito inconclusivo. Mesmo com ele, os
+branqueados continuam menos saturados que os saudáveis (diferença de S de $-0{,}20$, IC $[-0{,}24;\ -0{,}16]$),
+mas não mais claros (V, IC contendo zero): H2 vale em parte. Os filtros do E8 variam a VC em no máximo 0,02 e
+ganham cerca de 0,04 no teste, com ICs que incluem zero.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.6\textwidth]{ablation_e5c.png}
+\caption{Queda do F1 macro ao remover cada grupo do vetor completo (E5a): teste com IC pareado (barras) e VC
+(pontos).}
+\label{fig:abl}
+\end{figure}
+
+\textbf{Desrotação (E10).} Sem desfazer os aumentos, o F1 da VC fica igual (0,854 contra 0,855) e o do teste
+varia $+0{,}06$ (IC $[-0{,}01;\ 0{,}15]$); nos pixels crus, $-0{,}02$ (IC $[-0{,}07;\ 0{,}04]$). Os cantos
+pretos não criaram um atalho mensurável quando o vazamento já estava controlado. O dano dos aumentos embutidos
+estava no vazamento entre treino e teste, que a desrotação permitiu detectar.
+
+\section{Discussão}
+
+Os resultados contam três histórias. A primeira é metodológica: o dataset traz cópias aumentadas que um hash
+perceptual comum não vê, e ignorá-las produz um F1 de 0,97 que não diz nada sobre corais. Desfazer a geometria
+dos aumentos com processamento de imagens clássico (estimativa do ângulo pelos cantos pretos e reamostragem
+bilinear) foi o que tornou a avaliação confiável. Uma auditoria independente do hash, pelo vizinho mais próximo
+em histogramas de cor, achou apenas 1 das 478 imagens de validação e teste mais perto do treino do que o
+percentil 90 das distâncias entre cópias conhecidas. Restam algumas cópias com zoom ou deslocamento que o phash
+não liga, um vazamento residual pequeno.
+
+A segunda é sobre as características: cor, entropia e textura descrevem melhor que pixels crus a diferença entre
+coral saudável e branqueado, que é essencialmente perda de pigmento (saturação menor). O ganho aparece na VC, no
+recall por classe e no protocolo só com o BHD, e é a parte do problema que as técnicas de PI resolvem.
+
+A terceira é a limitação do dataset: os mortos vêm quase todos do EILAT, em resolução e estilo diferentes, e os
+modelos aprendem ``morto'' como ``parece EILAT''. O classificador trivial confirma que a fonte sozinha explica boa
+parte do F1. Com 7 cenas de mortos do BHD no teste, nenhum conjunto de teste desse tamanho decide entre E0 e
+características manuais; a VC agrupada e a CV aninhada são as evidências mais estáveis.
+
+\section{Conclusão}
+
+Implementamos manualmente um pipeline clássico de Processamento de Imagens para classificar a saúde de corais e o
+avaliamos com um protocolo que controla vazamento e atalhos. As características manuais superam os pixels crus na
+validação cruzada (0,855 contra 0,773) e, dentro de uma única fonte, em CV aninhada (0,731 contra 0,710), com
+ganho concentrado entre saudáveis e branqueados. O teste de 239 imagens não tem poder para confirmar esse ganho, e
+a classe ``morto'' depende da fonte. Como trabalho futuro: coletar mortos de mais fontes e resoluções, avaliar
+por cena em vez de por imagem, e estender a detecção de cópias a recortes e zoom.
+
+\section*{Reprodutibilidade}
+
+Código, configuração, divisão, resultados e modelo final estão no repositório do projeto. Todo o pipeline roda
+com os comandos do \texttt{README.md}, com semente fixa e a revisão do dataset fixada.
+
+\bibliographystyle{sbc}
+\bibliography{refs}
+
+\end{document}
