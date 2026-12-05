@@ -13,4 +13,4 @@ svm_rbf,1.0,0.001,balanced,False,,,,0.7129264977208353
 svm_rbf,1.0,0.001,balanced,False,,,,0.6496470615824773
 svm_rbf,10.0,0.001,balanced,False,,,,0.778313477276769
 svm_rbf,1.0,0.001,balanced,False,,,,0.7106189245724129
-svm_rbf,1.0,0.001,balanced,False,,,,0.808894783597368
+svm_rbf,1.0,0.001,balanced,False,,,,0.8039494380957795

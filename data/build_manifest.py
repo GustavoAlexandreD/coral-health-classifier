@@ -63,6 +63,11 @@ def scan_images(raw_dir: Path, labels_cfg: dict) -> pd.DataFrame:
         if (i + 1) % 400 == 0:
             print(f"  {i + 1}/{len(files)}")
     df = pd.DataFrame(rows)
+
+    duplicated_ids = df.loc[df["image_id"].duplicated(keep=False), "image_id"].unique()
+    if len(duplicated_ids) > 0:
+        raise ValueError(f"Identificadores duplicados: {duplicated_ids.tolist()}")
+
     df.attrs["corrupt"] = corrupt
     return df
 
@@ -113,9 +118,12 @@ def main() -> None:
     ds, gcfg, scfg = cfg["dataset"], cfg["grouping"], cfg["splits"]
     eda_dir = ROOT / cfg["paths"]["eda"]
     eda_dir.mkdir(parents=True, exist_ok=True)
+
     print("lendo imagens...")
     full = scan_images(ROOT / ds["raw_dir"], cfg["labels"])
     full.to_csv(ROOT / ds["manifest_all"], index=False)
+    pd.DataFrame({"filename": full.attrs["corrupt"]}).to_csv(eda_dir / "corrupted_images.csv", index=False)
+
     df, removed = deduplicate(full, gcfg["near_duplicate"])
     removed.to_csv(eda_dir / "removed_duplicates.csv", index=False)
     print(f"imagens lidas={len(full)} corrompidas={len(full.attrs['corrupt'])} removidas={len(removed)} "
@@ -140,6 +148,17 @@ def main() -> None:
                               train_folds=scfg["train_folds"], val_folds=scfg["val_folds"],
                               test_folds=scfg["test_folds"])
 
+    # Validacoes: nenhum grupo em mais de um conjunto e todas as classes em cada conjunto.
+    splits_per_group = df.groupby("source_group")["split"].nunique()
+    if (splits_per_group > 1).any():
+        raise ValueError("Vazamento de dados: existem grupos presentes em mais de um conjunto.")
+
+    expected_classes = set(cfg["labels"]["classes"])
+    for split in ("train", "val", "test"):
+        classes = set(df.loc[df["split"] == split, "label"])
+        if classes != expected_classes:
+            raise ValueError(f"Distribuição inválida de classes em {split}")
+
     cols = ["image_id", "path", "label", "source_dataset", "source_group", "split", "width", "height",
             "format", "sha256", "phash", "phash_d8", "augmentation", "rotation_deg", "mean_brightness", "source_id"]
     df[cols].to_csv(ROOT / ds["manifest"], index=False)
@@ -163,6 +182,7 @@ def main() -> None:
     eda.plot_min_distance_hist(min_dist, tau, gcfg["near_duplicate"], eda_dir / "phash_min_distance.png")
     eda.plot_group_sizes(groups, eda_dir / "group_sizes.png")
     eda.plot_distance_to_train(rep, gcfg["leak_report_bits"], eda_dir / "leakage_distance_to_train.png")
+    
     print(f"tau={tau} grupos={rep['n_groups']} maior grupo={rep['largest_group']} "
           f"imagens em grupos >1={rep['images_in_multi_groups']} "
           f"menor Hamming entre conjuntos={rep['min_cross_split_hamming']}")

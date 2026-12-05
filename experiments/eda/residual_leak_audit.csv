@@ -158,7 +158,7 @@ dead_eilat_T237,test,dead_eilat_T276,0.4500868055555556
 healthy_hbd_171,test,healthy_bu_37,0.4526909722222222
 healthy_bu_95,test,healthy_bu_155,0.45355902777777773
 healthy_hbd_287,test,healthy_bu_155,0.4544270833333333
-healthy_hbd_519,test,dead_hbd_124,0.4578993055555556
+healthy_hbd_519,test,dead_hbd_124,0.45833333333333337
 healthy_hbd_286,test,healthy_bu_155,0.45876736111111105
 unhealthy_hbd_181,val,unhealthy_hbd_10,0.45920138888888884
 unhealthy_hbd_571,val,unhealthy_hbd_10,0.45963541666666663
@@ -188,8 +188,8 @@ healthy_hbd_42,test,healthy_hbd_618,0.49479166666666663
 unhealthy_hbd_137,val,unhealthy_hbd_682,0.4956597222222222
 healthy_bu_67,val,unhealthy_hbd_218,0.4956597222222222
 unhealthy_bu_110,val,unhealthy_hbd_682,0.4965277777777778
+healthy_hbd_692,test,healthy_hbd_673,0.4982638888888889
 healthy_hbd_549,test,healthy_hbd_618,0.49913194444444436
-healthy_hbd_692,test,healthy_hbd_673,0.49956597222222227
 dead_eilat_T243,test,dead_eilat_T142,0.49956597222222227
 healthy_hbd_456,test,healthy_hbd_122,0.49999999999999994
 unhealthy_hbd_574,val,unhealthy_bu_178,0.5008680555555556
@@ -206,7 +206,7 @@ unhealthy_hbd_112,val,unhealthy_hbd_472,0.5086805555555556
 healthy_hbd_80,val,unhealthy_hbd_659,0.509548611111111
 healthy_hbd_671,val,healthy_hbd_304,0.5099826388888888
 dead_hbd_2,val,dead_hbd_39,0.5099826388888888
-dead_hbd_3,val,dead_hbd_38,0.5108506944444445
+dead_hbd_3,val,dead_hbd_38,0.5112847222222223
 unhealthy_hbd_703,val,unhealthy_bu_99,0.5121527777777777
 healthy_hbd_168,val,healthy_bu_194,0.5121527777777778
 healthy_bu_206,test,healthy_hbd_356,0.5138888888888888
@@ -218,9 +218,9 @@ healthy_hbd_128,test,healthy_hbd_210,0.5199652777777778
 healthy_hbd_442,test,healthy_bu_158,0.5212673611111112
 dead_hbd_136,val,unhealthy_hbd_683,0.521701388888889
 healthy_hbd_386,val,healthy_bu_173,0.5234375
-dead_hbd_1,val,dead_hbd_38,0.5234375
 healthy_hbd_361,val,healthy_hbd_378,0.5234375
 healthy_hbd_334,val,healthy_hbd_304,0.5238715277777777
+dead_hbd_1,val,dead_hbd_38,0.5238715277777778
 dead_hbd_117,test,unhealthy_bu_138,0.5256076388888888
 unhealthy_hbd_613,test,unhealthy_hbd_664,0.5256076388888888
 unhealthy_hbd_674,test,unhealthy_bu_181,0.5264756944444444
@@ -347,7 +347,7 @@ unhealthy_hbd_380,test,healthy_bu_145,0.609375
 unhealthy_hbd_337,val,unhealthy_bu_15,0.6119791666666667
 dead_hbd_81,test,unhealthy_bu_164,0.6163194444444444
 unhealthy_hbd_79,val,unhealthy_bu_15,0.6180555555555556
-unhealthy_hbd_290,test,healthy_hbd_685,0.618923611111111
+unhealthy_hbd_290,test,healthy_hbd_685,0.6184895833333333
 healthy_bu_183,test,healthy_hbd_149,0.6241319444444444
 dead_hbd_82,test,unhealthy_bu_164,0.6241319444444444
 healthy_hbd_445,test,healthy_hbd_88,0.625
@@ -361,7 +361,7 @@ healthy_hbd_20,test,healthy_hbd_228,0.6341145833333334
 unhealthy_bu_131,val,unhealthy_bu_132,0.63671875
 healthy_hbd_536,test,healthy_hbd_149,0.6384548611111112
 dead_hbd_23,test,healthy_hbd_8,0.6393229166666665
-unhealthy_bu_5,test,healthy_hbd_685,0.6414930555555556
+unhealthy_bu_5,test,healthy_hbd_685,0.6419270833333333
 healthy_hbd_537,test,healthy_hbd_149,0.6458333333333333
 healthy_hbd_35,test,healthy_hbd_149,0.646267361111111
 healthy_hbd_137,test,healthy_hbd_88,0.6493055555555556
@@ -379,8 +379,8 @@ healthy_hbd_36,test,healthy_hbd_149,0.6627604166666666
 unhealthy_hbd_667,val,unhealthy_bu_69,0.6662326388888888
 dead_hbd_50,test,healthy_hbd_8,0.6662326388888888
 dead_hbd_22,test,healthy_hbd_8,0.6662326388888888
+healthy_hbd_392,test,healthy_hbd_681,0.6666666666666666
 unhealthy_bu_140,val,unhealthy_hbd_631,0.6666666666666667
-healthy_hbd_392,test,healthy_hbd_681,0.6671006944444444
 healthy_hbd_702,test,healthy_hbd_708,0.6692708333333333
 unhealthy_hbd_514,val,unhealthy_bu_132,0.6692708333333334
 unhealthy_bu_71,val,unhealthy_bu_104,0.6697048611111112
@@ -397,7 +397,7 @@ unhealthy_hbd_160,val,unhealthy_bu_167,0.6870659722222222
 healthy_bu_29,test,healthy_hbd_559,0.6870659722222223
 unhealthy_hbd_547,val,unhealthy_hbd_632,0.6875
 dead_hbd_46,val,dead_hbd_52,0.6888020833333333
-healthy_hbd_658,test,unhealthy_hbd_646,0.6892361111111112
+healthy_hbd_658,test,unhealthy_hbd_646,0.6901041666666667
 healthy_hbd_602,test,healthy_hbd_384,0.6931423611111112
 healthy_hbd_582,test,healthy_hbd_16,0.6944444444444444
 healthy_hbd_363,val,healthy_hbd_92,0.6948784722222222
@@ -451,13 +451,13 @@ unhealthy_bu_9,test,unhealthy_hbd_253,0.7456597222222223
 unhealthy_hbd_334,test,unhealthy_hbd_253,0.74609375
 unhealthy_hbd_439,test,unhealthy_hbd_253,0.7478298611111112
 unhealthy_hbd_292,val,unhealthy_hbd_275,0.7495659722222222
-healthy_hbd_330,test,dead_hbd_98,0.7504340277777778
+healthy_hbd_330,test,dead_hbd_98,0.75
 unhealthy_hbd_335,test,unhealthy_hbd_253,0.7513020833333335
 healthy_hbd_266,val,healthy_hbd_388,0.7591145833333335
 unhealthy_hbd_544,test,unhealthy_bu_163,0.7647569444444444
 healthy_hbd_267,val,healthy_hbd_388,0.7651909722222223
 unhealthy_hbd_509,test,unhealthy_bu_163,0.767361111111111
-healthy_hbd_669,test,healthy_bu_204,0.771267361111111
+healthy_hbd_669,test,healthy_bu_204,0.7725694444444444
 unhealthy_hbd_508,test,unhealthy_bu_163,0.7764756944444444
 unhealthy_bu_13,test,unhealthy_hbd_296,0.7790798611111112
 healthy_hbd_375,val,healthy_hbd_710,0.7938368055555556
