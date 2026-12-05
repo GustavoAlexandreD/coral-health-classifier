@@ -24,7 +24,7 @@ from . import spatial as SP
 from . import texture as T
 from .io_utils import read_image, resolve_path
 
-FEATURE_CODE_VERSION = "1.1"  # muda quando o calculo das caracteristicas muda (invalida o cache)
+FEATURE_CODE_VERSION = "1.2"  # muda quando o calculo das caracteristicas muda (invalida o cache)
 
 GROUP_ORDER = ("color", "stats", "entropy", "texture", "frequency", "edges")
 

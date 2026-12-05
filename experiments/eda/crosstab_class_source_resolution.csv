@@ -1,4 +1,4 @@
-label,source_dataset,"[64, 96)","[192, 256)"
+label,source_dataset,"[64.0, 96.0)","[192.0, 256.0)"
 bleached,BHD,0,371
 bleached,BU,0,134
 dead,BHD,0,148

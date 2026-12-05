@@ -47,7 +47,7 @@ def block_coverage(mask: np.ndarray, block: int) -> np.ndarray:
 
 def local_entropy(gray: np.ndarray, block: int = 16) -> np.ndarray:
     """Entropia (bits) de cada bloco nao sobreposto do cinza quantizado em 256 niveis."""
-    q = np.clip(np.round(np.asarray(gray, float) * 255.0), 0, 255).astype(np.int64)
+    q = np.clip(np.floor(np.asarray(gray, float) * 255.0), 0, 255).astype(np.int64)
     blocks = block_view(q, block)
     nby, nbx, n = blocks.shape
     flat = blocks.reshape(nby * nbx, n) + (np.arange(nby * nbx) * 256)[:, None]

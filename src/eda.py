@@ -4,9 +4,8 @@ Funcoes chamadas pelo notebook 01 e por scripts/run_eda.py (so NumPy, Pandas e M
 """
 from __future__ import annotations
 
-from pathlib import Path
-
 import sys
+from pathlib import Path
 
 import matplotlib
 
@@ -87,7 +86,7 @@ def crosstab_class_source(manifest: pd.DataFrame) -> pd.DataFrame:
     return pd.crosstab(manifest["label"], manifest["source_dataset"], margins=True)
 
 
-def crosstab_resolution(manifest: pd.DataFrame, bins=(0, 64, 96, 128, 160, 192, 256)) -> pd.DataFrame:
+def crosstab_resolution(manifest: pd.DataFrame, bins=(0, 64, 96, 128, 160, 192, 256, np.inf)) -> pd.DataFrame:
     """Tabela cruzada classe x fonte x faixa do lado do quadrado."""
     df = add_side(manifest)
     df["side_bin"] = pd.cut(df["side"], bins=list(bins), right=False)
@@ -113,11 +112,16 @@ def plot_examples(images_by_class: dict[str, list[np.ndarray]], path=None, title
 
 
 def plot_by_class_hist(manifest: pd.DataFrame, column: str, xlabel: str, path=None, bins: int = 30):
-    """Histogramas sobrepostos de uma coluna por classe (cor fixa por classe)."""
+    """Histogramas sobrepostos de uma coluna por classe, utilizando os mesmos intervalos."""
     fig, ax = plt.subplots(figsize=(4.6, 3.0))
+
+    # ALTERAÇÃO 2.3: intervalos compartilhados
+    edges = np.histogram_bin_edges(manifest[column].dropna(), bins=bins)
+
     for i, cls in enumerate(CLASSES):
-        vals = manifest.loc[manifest["label"] == cls, column]
-        ax.hist(vals, bins=bins, histtype="step", linewidth=2, color=SERIES[i], label=CLASS_NAMES_PT[cls])
+        vals = manifest.loc[manifest["label"] == cls, column].dropna()
+        ax.hist(vals, bins=edges, histtype="step", linewidth=2, color=SERIES[i], label=CLASS_NAMES_PT[cls])
+
     ax.set_xlabel(xlabel)
     ax.set_ylabel("imagens")
     ax.legend()
@@ -243,22 +247,50 @@ def color_signature(rgb: np.ndarray) -> np.ndarray:
 
 
 def residual_leak_audit(signatures: np.ndarray, split: np.ndarray, groups: np.ndarray) -> dict:
-    """Auditoria independente do phash: vizinho mais proximo (L1 da assinatura de cor) de cada imagem
-    de validacao/teste no treino, comparado com a distancia entre copias conhecidas (mesmo grupo)."""
+    """Auditoria de vazamento utilizando a distância L1 entre assinaturas de cor."""
     split = np.asarray(split)
+    groups = np.asarray(groups)
+
     tr = np.flatnonzero(split == "train")
     ev = np.flatnonzero(split != "train")
-    d = np.abs(signatures[ev][:, None, :] - signatures[tr][None, :, :]).sum(-1)
-    nn = tr[d.argmin(1)]
-    nd = d.min(1)
+
+    # ALTERAÇÃO 2.1: redução do consumo de memória
+    nn = np.empty(len(ev), dtype=np.int64)
+    nd = np.empty(len(ev), dtype=np.float64)
+    train_signatures = signatures[tr]
+
+    for i, idx in enumerate(ev):
+        distances = np.abs(train_signatures - signatures[idx]).sum(axis=1)
+        nearest = distances.argmin()
+        nn[i] = tr[nearest]
+        nd[i] = distances[nearest]
+
+    # Distâncias entre imagens do mesmo grupo
     within = []
     for k in np.unique(groups):
         idx = np.flatnonzero(groups == k)
         if len(idx) > 1:
             within.append(float(np.abs(signatures[idx[0]] - signatures[idx[1]]).sum()))
-    thr = float(np.percentile(within, 90))
-    return {"eval_idx": ev, "nn_idx": nn, "nn_dist": nd, "within_group_p50": float(np.median(within)),
-            "within_group_p90": thr, "n_eval_below_p90": int((nd <= thr).sum()), "n_eval": int(len(ev))}
+
+    # ALTERAÇÃO 2.2: tratamento de grupos vazios
+    if within:
+        thr = float(np.percentile(within, 90))
+        median = float(np.median(within))
+        n_below = int((nd <= thr).sum())
+    else:
+        thr = None
+        median = None
+        n_below = None
+
+    return {
+        "eval_idx": ev,
+        "nn_idx": nn,
+        "nn_dist": nd,
+        "within_group_p50": median,
+        "within_group_p90": thr,
+        "n_eval_below_p90": n_below,
+        "n_eval": int(len(ev)),
+    }
 
 
 def plot_residual_pairs(thumbs: list[np.ndarray], manifest: pd.DataFrame, audit: dict, k: int = 16, path=None):
