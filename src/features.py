@@ -347,7 +347,15 @@ def extract_dataset(manifest: pd.DataFrame, cfg: dict, out_dir: str | Path, kind
     """
     out_dir = resolve_path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    ids = (manifest["image_id"].astype(str) + ":" + manifest["sha256"].astype(str)).tolist()
+    ids = manifest["image_id"].astype(str)
+
+    if "sha256" in manifest.columns:
+        ids = ids + ":" + manifest["sha256"].astype(str)
+
+    ids = ids.tolist()
+
+    key = cache_key(cfg, ids, kind=kind, **flags)
+
     key = cache_key(cfg, ids, kind=kind, **flags)
     path = out_dir / f"{kind}_{key}.npy"
     if path.exists():
