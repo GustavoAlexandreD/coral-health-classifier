@@ -23,6 +23,7 @@ EXTRA = {
     "src/models.py": {"sklearn", "joblib"},
     "src/evaluation.py": {"sklearn"},
     "src/splits.py": {"sklearn"},
+    "scripts/compare_models.py": {"sklearn"},
     "data/download_dataset.py": {"huggingface_hub"},
     "data/build_manifest.py": {"download_dataset"},
 }
