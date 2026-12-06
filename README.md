@@ -72,22 +72,75 @@ As tecnicas principais estao em NumPy, sem chamar funcoes prontas de processamen
 | LBP uniforme | `texture.lbp` | `skimage.feature.local_binary_pattern` |
 | Otsu, erosao, dilatacao | `segmentation.*` | `skimage.filters.threshold_otsu`, `cv2.erode` / `cv2.dilate` |
 
-## Estrutura
+## Arquitetura
+
+O projeto separa a **biblioteca** (`src/`, funcoes puras sem efeito colateral) dos **pontos de entrada**
+(`data/`, `scripts/`), que a chamam, e dos **artefatos** (`experiments/`, `paper/`), que guardam o que foi gerado.
+Notebooks, testes e dashboard so consomem `src/`. Toda a configuracao fica em `configs/pipeline.yaml`.
 
 ```
-configs/            pipeline.yaml (toda a configuracao e as decisoes D-001..D-018), labels.yaml
-data/               download_dataset.py, build_manifest.py, manifest.csv (as imagens nao sao versionadas)
-src/                biblioteca: io_utils, preprocessing, spatial, frequency, descriptors, texture,
-                    segmentation, features, splits, models, evaluation, eda, visualize
-scripts/            run_eda, compute_compression_stats, extract_features, run_experiments, build_notebooks
-notebooks/          01 EDA, 02 transformacoes (galerias), 03 caracteristicas e ablacao, 04 modelos e resultados
-experiments/        splits.json, leakage_report.json, eda/, results/, figures/, final_model.joblib
-tests/              testes de unidade, equivalencia, vazamento, smoke e reprodutibilidade
-app/                dashboard Streamlit (bonus)
-paper/              artigo no modelo SBC (LaTeX)
-slides/             apresentacao (Beamer)
-tools/              check_imports.py
+configs/ + data/        scripts/                      src/                        saidas
+-----------------       ---------------------         ----------------------      -----------------
+download_dataset  -->   run_eda               -->     eda, visualize         -->  experiments/eda
+build_manifest    -->   compute_compression   -->     frequency              -->  experiments/*.csv
+  (manifest.csv,        extract_features      -->     io_utils, preprocessing,
+   grupos, splits)                                    spatial, frequency,
+                                                      descriptors, texture,
+                                                      segmentation, features  -->  experiments/cache
+                        run_experiments       -->     splits, models,
+                        oof_by_source                 evaluation              -->  experiments/results,
+                                                                                   figures,
+                                                                                   final_model.joblib
+                        make_paper_figures    ------------------------------>  paper/figures
+                        build_notebooks       ------------------------------>  notebooks/
+
+consumidores de src/ e dos artefatos:  notebooks/  tests/  app/ (Streamlit)  tools/check_imports.py
 ```
+
+Fluxo dos dados: imagens brutas -> manifest (rotulo, fonte, duplicatas, grupos de similaridade, divisao) ->
+pre-processamento (desrotacao, reducao, Gray World) -> extracao das 115 caracteristicas -> KNN/SVM com CV agrupada ->
+avaliacao no teste com IC por bootstrap.
+
+## Estrutura de pastas
+
+```
+coral-health-classifier/
+├── configs/        pipeline.yaml, labels.yaml
+├── data/           download_dataset.py, build_manifest.py, manifest.csv, manifest_all.csv
+├── src/            io_utils, preprocessing, spatial, frequency, descriptors, texture,
+│                   segmentation, features, splits, models, evaluation, eda, visualize
+├── scripts/        run_eda, compute_compression_stats, extract_features, run_experiments,
+│                   oof_by_source, make_paper_figures, build_notebooks
+├── notebooks/      01_eda_dataset, 02_transformacoes_visuais, 03_features_e_ablacao,
+│                   04_modelos_e_resultados
+├── experiments/    splits.json, leakage_report.json, final_model.joblib, compression_stats*.csv,
+│   ├── eda/        tabelas e figuras da analise exploratoria
+│   ├── results/    CSVs de CV e teste por experimento (cv_E*.csv, ablation_e5c.csv, summary.md)
+│   └── figures/    matrizes de confusao, galerias de erro, sensibilidade, ablacao
+├── tests/          test_*.py, conftest.py
+├── app/            app.py, requirements.txt
+├── paper/          main.tex, refs.bib, figures/
+├── slides/         slides.tex
+├── tools/          check_imports.py
+├── .github/        workflows/ci.yml
+├── requirements.txt
+└── README.md
+```
+
+| Pasta | Funcao |
+|---|---|
+| `configs/` | Configuracao central. `pipeline.yaml` guarda caminhos, semente, tamanhos de imagem, parametros das caracteristicas, grades de hiperparametros e as decisoes D-001..D-018. `labels.yaml` define as classes (saudavel, branqueado, morto) e o mapeamento a partir do nome do arquivo. |
+| `data/` | Obtencao e catalogo do dataset. `download_dataset.py` baixa a revisao fixada do Hugging Face; `build_manifest.py` le os nomes, remove duplicatas, calcula phash, forma os grupos de similaridade e gera a divisao. `manifest.csv` e a tabela final (1594 imagens); `manifest_all.csv` inclui as removidas. As imagens em si nao sao versionadas. |
+| `src/` | Biblioteca do projeto. `io_utils` (leitura/gravacao com OpenCV), `preprocessing` (reducao, desrotacao, HSV, Gray World), `spatial` (convolucao, filtros, Sobel, equalizacao), `frequency` (DCT, quantizacao, PSNR, Huffman, phash), `descriptors` (histograma, entropia, momentos), `texture` (GLCM, LBP), `segmentation` (Otsu, morfologia), `features` (monta o vetor de 115 dimensoes e o cache), `splits` (divisao agrupada), `models` (pipeline KNN/SVM e busca em grade), `evaluation` (F1, bootstrap, matrizes de confusao), `eda` e `visualize` (analise e figuras). |
+| `scripts/` | Pontos de entrada em linha de comando que orquestram `src/`: EDA, estatisticas de compressao, extracao de caracteristicas, experimentos E0-E10, recall por fonte, figuras do artigo e geracao dos notebooks. |
+| `notebooks/` | Narrativa do trabalho em quatro etapas (EDA, galerias de transformacoes, caracteristicas e ablacao, modelos e resultados). Sao gerados por `scripts/build_notebooks.py` e so chamam funcoes de `src/`. |
+| `experiments/` | Tudo que o pipeline produz: divisao (`splits.json`), relatorio de vazamento, estatisticas de compressao, modelo final (`final_model.joblib`) e as subpastas `eda/`, `results/` e `figures/`. O cache de caracteristicas (`cache/`) e regenerado localmente. |
+| `tests/` | Testes de unidade, equivalencia com OpenCV/SciPy/scikit-image, ausencia de vazamento entre treino e teste, smoke do pipeline, cache, reprodutibilidade e regras de importacao. |
+| `app/` | Dashboard Streamlit (bonus) que mostra cada etapa do pipeline e a predicao para uma imagem enviada. Tem seu proprio `requirements.txt`. |
+| `paper/` | Artigo no modelo SBC (`main.tex`, `refs.bib`) e as figuras copiadas por `make_paper_figures.py`. |
+| `slides/` | Apresentacao em Beamer, reaproveitando as figuras de `paper/figures`. |
+| `tools/` | Utilitarios de desenvolvimento. `check_imports.py` verifica por AST que OpenCV, scikit-learn, scipy e scikit-image so aparecem onde permitido. |
+| `.github/` | Workflow de CI que roda testes e a verificacao de importacoes a cada push. |
 
 ## Como executar
 
@@ -181,14 +234,6 @@ aninhada do E9(ii). Com 16 nucleos, extracao e experimentos completos levam da o
   separados dos notebooks para que estes so chamem funcoes de `src/`.
 - **Formato do dataset.** O dataset vem em um `.zip` com PNG (BU/BHD) e JPEG (EILAT).
 - **Testes separados.** `test_cache.py`, `test_compression_stats.py` e `test_model_io.py` estao em arquivos proprios.
-
-## Artigo e slides
-
-- `paper/main.tex` usa o modelo da SBC. Para compilar, coloque `sbc-template.sty` e `sbc.bst` (pacote oficial
-  da SBC) em `paper/`, ou use o modelo "SBC Conferences Template" no Overleaf com `main.tex`, `refs.bib` e a pasta
-  `figures/`. As figuras sao geradas por `scripts/make_paper_figures.py`.
-- `slides/slides.tex` (Beamer) usa as mesmas figuras de `paper/figures`.
-- Antes de entregar, preencha os nomes dos autores no artigo e nos slides.
 
 ## Dashboard (bonus)
 
