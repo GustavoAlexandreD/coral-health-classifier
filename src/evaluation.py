@@ -104,7 +104,7 @@ def h3_outcome(lo: float, hi: float, margin: float = 0.05) -> str:
     """Desfecho de H3 pelo IC da diferenca (E4 - trivial): 'basta', 'nao basta' ou 'inconclusivo'."""
     if hi < margin:
         return "basta"
-    if lo > margin:
+    if lo > 0:
         return "nao basta"
     return "inconclusivo"
 
