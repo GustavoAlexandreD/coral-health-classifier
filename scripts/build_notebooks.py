@@ -166,8 +166,8 @@ NB04 = [
     ("md", "## G2: melhor entrada contra o baseline de pixels crus"),
     ("code", "summary['G2']"),
     ("md", "## Estudo de hiperparametros"),
-    ("code", "b = summary['best_input']\ndisplay(Image(f'experiments/figures/sensitivity_knn_k_{b}.png'))\n"
-             "display(Image(f'experiments/figures/sensitivity_svm_c_gamma_{b}.png'))\n"
+    ("code", "b = summary['best_input']\ndisplay(Image(f'experiments/figures/sensitivity_rf_trees_{b}.png'))\n"
+             "display(Image(f'experiments/figures/sensitivity_rf_depth_{b}.png'))\n"
              "display(Image('experiments/figures/e7_models.png'))"),
     ("md", "## Matrizes de confusao, erro por fonte e galeria de erros"),
     ("code", "display(Image(f'experiments/figures/confusion_{b}_norm.png'))\n"
@@ -180,7 +180,7 @@ NB04 = [
              "index=['source','label'], columns='experiment', values='recall').round(2))\n"
              "Image('experiments/figures/e9iv_recall_by_source.png')"),
     ("code", "from src.evaluation import f1_macro\n"
-             "pb = np.load(f'experiments/results/preds_{b}_svm_rbf.npz'); p0 = np.load('experiments/results/preds_E0_svm_rbf.npz')\n"
+             "pb = np.load(f'experiments/results/preds_{b}_rf.npz'); p0 = np.load('experiments/results/preds_E0_rf.npz')\n"
              "cell = (m.source_dataset.to_numpy()[pb['index']] == 'BHD') & (pb['y_true'] == CLASSES.index('dead'))\n"
              "swap = pb['y_pred'].copy(); swap[cell] = p0['y_pred'][cell]\n"
              "lab = list(range(len(CLASSES)))\n"

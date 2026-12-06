@@ -36,7 +36,7 @@
 \begin{itemize}
 \item Ondas de calor causam branqueamento em massa de corais.
 \item Triagem automática de imagens subaquáticas: \textbf{saudável}, \textbf{branqueado} ou \textbf{morto}?
-\item Pipeline clássico: técnicas de PI \textbf{implementadas à mão em NumPy} + KNN/SVM.
+\item Pipeline clássico: técnicas de PI \textbf{implementadas à mão em NumPy} + Random Forest.
 \item Pergunta central: \emph{o que cada etapa acrescenta}, sem vazamento e sem atalhos.
 \end{itemize}
 \column{0.5\textwidth}
@@ -104,7 +104,7 @@ Cada função manual é testada contra OpenCV, SciPy ou scikit-image (usados só
 
 \begin{frame}{Protocolo}
 \begin{itemize}
-\item Pipeline: variância nula $\to$ filtro de correlação ($|r|>0{,}95$) $\to$ z-score $\to$ (PCA) $\to$ KNN ou SVM.
+\item Pipeline: variância nula $\to$ filtro de correlação ($|r|>0{,}95$) $\to$ z-score $\to$ (PCA) $\to$ Random Forest.
 \item Busca em grade com VC agrupada de 5 dobras no treino; critério: \textbf{F1 macro}.
 \item Modelo reajustado em treino + validação; teste usado \textbf{uma vez}.
 \item IC 95\% por bootstrap \textbf{por grupo}; diferenças por bootstrap pareado.
@@ -120,9 +120,9 @@ Cada função manual é testada contra OpenCV, SciPy ou scikit-image (usados só
 \column{0.38\textwidth}
 \small
 \begin{itemize}
-\item \textbf{VC}: manuais 0,83--0,86 contra 0,77 dos pixels crus (E0).
-\item \textbf{Teste}: E3 0,72 contra E0 0,79, mas a diferença tem IC $[-0{,}18;\ 0{,}04]$.
-\item Trivial (fonte, tamanho, brilho): 0,63.
+\item \textbf{VC}: manuais 0,83--0,84 contra 0,76 dos pixels crus (E0); só cor (E1) já é a melhor.
+\item \textbf{Teste}: E1 0,74 contra E0 0,73; a diferença tem IC $[-0{,}11;\ 0{,}15]$.
+\item Trivial (fonte, tamanho, brilho): 0,60.
 \end{itemize}
 \end{columns}
 \end{frame}
@@ -134,10 +134,10 @@ Cada função manual é testada contra OpenCV, SciPy ou scikit-image (usados só
 \column{0.4\textwidth}
 \small
 \begin{itemize}
-\item Características manuais: \textbf{+0,1 de recall} em saudáveis e branqueados.
-\item \textbf{Mortos do BHD}: ninguém reconhece (0,20--0,28); ``morto'' = ``parece EILAT''.
-\item No teste, os mortos do BHD são só 7 cenas: o E0 acertou 15 de 24 e o E3 nenhum. Trocando só essas 24
-  predições, o E3 vai de 0,718 para 0,791.
+\item Cor: \textbf{+0,08 a +0,15 de recall} em saudáveis e branqueados.
+\item \textbf{Mortos do BHD}: pouco reconhecidos (0,24 no E0, 0,46 no E1); ``morto'' = ``parece EILAT''.
+\item No teste, os mortos do BHD são só 7 cenas: o E0 acertou 12 de 24 e o E1 7. Trocando só essas 24
+  predições, o E1 vai de 0,742 para 0,766.
 \end{itemize}
 \end{columns}
 \end{frame}
@@ -149,9 +149,9 @@ Cada função manual é testada contra OpenCV, SciPy ou scikit-image (usados só
 \column{0.43\textwidth}
 \small
 \begin{itemize}
-\item H3: E4 supera o trivial por 0,088, IC $[-0{,}0005;\ 0{,}164]$, inconclusiva.
-\item Só BHD, CV aninhada 5$\times$3: E4 0,731 contra E0 0,710 ($+0{,}022$, IC $[0{,}002;\ 0{,}042]$).
-\item Com máscara (E5b): 0,668, pior.
+\item H3: E4 supera o trivial por 0,137, IC $[0{,}023;\ 0{,}247]$: a fonte sozinha não basta.
+\item Só BHD, CV aninhada 5$\times$3: E4 0,704 contra E0 0,661 ($+0{,}043$, IC $[0{,}003;\ 0{,}080]$).
+\item Com máscara (E5b): 0,665, igual ao E0.
 \end{itemize}
 \end{columns}
 \end{frame}
@@ -159,14 +159,14 @@ Cada função manual é testada contra OpenCV, SciPy ou scikit-image (usados só
 \begin{frame}{Hiperparâmetros}
 \begin{columns}[T]
 \column{0.49\textwidth}
-\includegraphics[width=\textwidth]{sensitivity_svm_c_gamma_best.png}
+\includegraphics[width=\textwidth]{sensitivity_rf_depth_best.png}
 \column{0.49\textwidth}
-\includegraphics[width=\textwidth]{sensitivity_knn_k_best.png}
+\includegraphics[width=\textwidth]{sensitivity_rf_trees_best.png}
 \end{columns}
 \small
-SVM RBF estável para $\gamma \le 0{,}01$ ou \textit{scale} (0,82--0,86); $\gamma = 0{,}1$ é local demais.
-O melhor modelo é o mais regularizado ($C=0{,}1$). No KNN, $k$ maior é melhor. SVM vence o KNN (0,855 contra
-0,823); o PCA não ajuda. Modelo final: E8b (mediana + SVM RBF, $C=10$), com 0,861 na VC e 0,764 no teste.
+Random Forest pouco sensível (VC 0,83--0,844). \texttt{max\_features} $=\log_2 d$ supera $\sqrt{d}$ por
+0,011; profundidade e número de árvores quase não mudam; PCA não ajuda (0,826). Modelo final: E1 (cor, 55
+dimensões, 200 árvores), com 0,844 na VC e 0,742 no teste.
 \end{frame}
 
 \begin{frame}{Ablação e variações}
@@ -176,11 +176,11 @@ O melhor modelo é o mais regularizado ($C=0{,}1$). No KNN, $k$ maior é melhor.
 \column{0.48\textwidth}
 \small
 \begin{itemize}
-\item A \textbf{cor} é o grupo que mais pesa (queda de 0,033 na VC).
-\item Gray World: $+0{,}02$ na VC e $-0{,}03$ no teste, inconclusivo; branqueados têm S menor
+\item A \textbf{cor} é o grupo que mais pesa (queda de 0,036 na VC); os demais não acrescentam.
+\item Gray World: $-0{,}01$ na VC e $-0{,}085$ no teste (IC exclui zero): prejudica; branqueados têm S menor
   ($-0{,}20$), mas não V maior.
 \item DCT: energia de banda baixa igual entre classes (H1 não confirmada).
-\item Sem desrotação (E10): VC igual. O dano dos aumentos era o \textbf{vazamento}.
+\item Sem desrotação (E10): VC igual nas características. O dano dos aumentos era o \textbf{vazamento}.
 \end{itemize}
 \end{columns}
 \end{frame}
@@ -188,7 +188,7 @@ O melhor modelo é o mais regularizado ($C=0{,}1$). No KNN, $k$ maior é melhor.
 \begin{frame}{Conclusões}
 \begin{itemize}
 \item As técnicas manuais de PI separam \textbf{saudável $\times$ branqueado} melhor que pixels crus (VC, recall,
-  CV aninhada intra-fonte).
+  CV aninhada intra-fonte); a cor sozinha basta.
 \item A classe \textbf{morto} depende da fonte: os dados não permitem afirmar que o modelo reconhece coral morto.
 \item Avaliar sem vazamento exigiu PI: desrotação + hash invariante derrubaram o F1 de 0,97 para $\sim$0,75.
 \item Futuro: mortos de outras fontes, avaliação por cena, detecção de cópias com zoom e recorte.

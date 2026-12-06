@@ -50,7 +50,7 @@ def top_features(model, x: np.ndarray, names: list[str], k: int = 8) -> pd.DataF
 def main() -> None:
     st.set_page_config(page_title="Saude de corais", layout="wide")
     st.title("Classificacao de saude de corais")
-    st.caption("Pipeline classico de Processamento de Imagens (tecnicas manuais em NumPy) + KNN/SVM. "
+    st.caption("Pipeline classico de Processamento de Imagens (tecnicas manuais em NumPy) + Random Forest. "
                "Trabalho Final de PI, UECE, tema Ambientes Aquaticos.")
     model, meta = get_model()
     cfg = dict(meta["cfg"])

@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import argparse
 import sys
-import warnings
 from pathlib import Path
 
 import numpy as np
@@ -24,8 +23,6 @@ from src import evaluation as EV  # noqa: E402
 from src import features as FT  # noqa: E402
 from src import models as MD  # noqa: E402
 from src.io_utils import load_config, load_json, save_json  # noqa: E402
-
-warnings.filterwarnings("ignore", message="The `probability` parameter was deprecated", category=FutureWarning)
 
 
 def main() -> None:
@@ -48,7 +45,7 @@ def main() -> None:
     rows, summary = [], {}
     for name, (X, selection) in inputs.items():
         searches = {f: MD.grid_search(X[tr], y[tr], groups[tr], f, seed=cfg["seed"], n_folds=cfg["cv"]["n_splits"],
-                                      selection=selection, cfg=cfg, n_jobs=args.n_jobs) for f in ("knn", "svm")}
+                                      selection=selection, cfg=cfg, n_jobs=args.n_jobs) for f in ("rf",)}
         _, gs = MD.select_best(searches)
         oof = MD.oof_predict(gs.best_estimator_, X[tr], y[tr], groups[tr], cfg["cv"]["n_splits"], cfg["seed"])
         mt = m.iloc[tr]

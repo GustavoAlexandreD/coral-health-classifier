@@ -2,7 +2,7 @@
 import numpy as np
 import pandas as pd
 import pytest
-from sklearn.neighbors import KNeighborsClassifier
+from sklearn.ensemble import RandomForestClassifier
 
 from src import evaluation as EV
 from src import features as FT
@@ -28,7 +28,7 @@ def test_oof_predict_covers_all(rng):
     y = np.repeat([0, 1, 2], 20)
     X[:, 0] += y * 10.0
     groups = np.arange(60) // 3
-    est = MD.make_pipeline(selection=False, clf=KNeighborsClassifier(1))
+    est = MD.make_pipeline(selection=False, clf=RandomForestClassifier(n_estimators=20, random_state=0))
     pred = MD.oof_predict(est, X, y, groups, n_folds=5, seed=0)
     assert (pred >= 0).all() and len(pred) == 60
     assert EV.f1_macro(y, pred, [0, 1, 2]) > 0.8

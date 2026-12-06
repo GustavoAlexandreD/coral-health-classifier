@@ -185,50 +185,54 @@ def plot_experiment_bars(df: pd.DataFrame, path=None, title: str = "F1 macro por
     return fig
 
 
-def plot_k_curve(cv_results: pd.DataFrame, path=None, val_curve: pd.DataFrame | None = None, title: str = ""):
-    """Curva F1 x k do KNN: uma linha por metrica (melhor ponderacao), validacao cruzada e validacao."""
+def _depth_label(v) -> str:
+    """max_depth de cv_results_ como texto; None (sem limite) vira NaN ao ir para o DataFrame."""
+    return "sem limite" if v is None or pd.isna(v) else str(int(v))
+
+
+def plot_trees_curve(cv_results: pd.DataFrame, path=None, val_curve: pd.DataFrame | None = None, title: str = ""):
+    """Curva F1 x numero de arvores do Random Forest: uma linha por max_depth (melhor das demais), e validacao."""
     fig, ax = plt.subplots(figsize=(4.8, 3.2))
-    for i, metric in enumerate(["euclidean", "manhattan", "cosine"]):
-        sub = cv_results[cv_results["param_clf__metric"] == metric]
-        if sub.empty:
-            continue
-        best = sub.groupby("param_clf__n_neighbors")["mean_test_score"].max()
-        ax.plot(best.index.astype(int), best.values, marker="o", markersize=4, color=SERIES[i],
-                label=f"{metric} (VC)")
+    depth_col = cv_results["param_clf__max_depth"].map(_depth_label)
+    for i, depth in enumerate(depth_col.unique()):
+        sub = cv_results[depth_col == depth]
+        best = sub.groupby("param_clf__n_estimators")["mean_test_score"].max()
+        label = "profundidade sem limite" if depth == "sem limite" else f"profundidade {depth}"
+        ax.plot(best.index.astype(int), best.values, marker="o", markersize=4, color=SERIES[i % len(SERIES)],
+                label=f"{label} (VC)")
     if val_curve is not None:
-        ax.plot(val_curve["k"], val_curve["val_f1"], ls="--", color=TEXT2, marker="s", markersize=4,
+        ax.plot(val_curve["n_estimators"], val_curve["val_f1"], ls="--", color=TEXT2, marker="s", markersize=4,
                 label="validacao (melhor config.)")
-    ax.set_xlabel("k (vizinhos)")
+    ax.set_xlabel("numero de arvores")
     ax.set_ylabel("F1 macro")
-    ax.set_title(title or "KNN: sensibilidade a k")
+    ax.set_title(title or "Random Forest: sensibilidade ao numero de arvores")
     ax.legend(loc="lower right", fontsize=8)
     _save(fig, path)
     return fig
 
 
-def plot_c_gamma_heatmap(cv_results: pd.DataFrame, path=None, title: str = ""):
-    """Mapa de calor C x gamma (SVM RBF), melhor class_weight em cada celula."""
-    # o repr do SVC RBF omite kernel='rbf' (valor padrao): RBF = tudo que nao e linear
-    sub = cv_results[~cv_results["param_clf"].astype(str).str.contains("linear")].copy()
-    sub["gamma"] = sub["param_clf__gamma"].astype(str)
-    sub["C"] = sub["param_clf__C"].astype(float)
-    tab = sub.groupby(["gamma", "C"])["mean_test_score"].max().unstack("C")
-    order = [g for g in ["scale", "0.001", "0.01", "0.1"] if g in tab.index]
+def plot_depth_features_heatmap(cv_results: pd.DataFrame, path=None, title: str = ""):
+    """Mapa de calor max_depth x max_features (Random Forest), melhor das demais configuracoes em cada celula."""
+    sub = cv_results.copy()
+    sub["depth"] = sub["param_clf__max_depth"].map(_depth_label)
+    sub["feat"] = sub["param_clf__max_features"].astype(str)
+    tab = sub.groupby(["depth", "feat"])["mean_test_score"].max().unstack("feat")
+    order = [d for d in ["10", "20", "sem limite"] if d in tab.index]
     tab = tab.loc[order]
     fig, ax = plt.subplots(figsize=(4.2, 3.0))
     im = ax.imshow(tab.values, cmap="Blues", vmin=np.nanmin(tab.values), vmax=np.nanmax(tab.values))
     ax.grid(False)
-    ax.set_xticks(range(tab.shape[1]), [f"{c:g}" for c in tab.columns])
-    ax.set_yticks(range(tab.shape[0]), tab.index)
-    ax.set_xlabel("C")
-    ax.set_ylabel("gamma")
+    ax.set_xticks(range(tab.shape[1]), list(tab.columns))
+    ax.set_yticks(range(tab.shape[0]), list(tab.index))
+    ax.set_xlabel("max_features")
+    ax.set_ylabel("max_depth")
     vmid = (np.nanmin(tab.values) + np.nanmax(tab.values)) / 2
     for i in range(tab.shape[0]):
         for j in range(tab.shape[1]):
             v = tab.values[i, j]
             ax.text(j, i, f"{v:.3f}", ha="center", va="center", fontsize=8, color="white" if v > vmid else TEXT)
     fig.colorbar(im, ax=ax, label="F1 macro (VC)")
-    ax.set_title(title or "SVM RBF: C x gamma")
+    ax.set_title(title or "Random Forest: max_depth x max_features")
     _save(fig, path)
     return fig
 

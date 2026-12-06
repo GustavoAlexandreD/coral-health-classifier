@@ -4,7 +4,7 @@ Trabalho Final de Processamento de Imagens (UECE, Prof. Matheus Araujo), tema **
 
 Classificacao de imagens subaquaticas de corais em **saudavel**, **branqueado** e **morto** com um pipeline
 classico: pre-processamento, transformacoes espaciais e em frequencia, compressao e descritores implementados a
-mao em NumPy, seguidos de KNN/SVM (scikit-learn). O foco e medir com honestidade o que cada etapa acrescenta,
+mao em NumPy, seguidos de Random Forest (scikit-learn). O foco e medir com honestidade o que cada etapa acrescenta,
 controlando vazamento entre treino e teste e atalhos do dataset (fonte e resolucao).
 
 ## Resultados em resumo
@@ -13,22 +13,24 @@ F1 macro (detalhes em `experiments/results/summary.md` e no notebook 04):
 
 | Experimento | VC agrupada (treino) | Teste [IC 95%] |
 |---|---|---|
-| E0: pixels crus RGB 32x32 | 0,773 | 0,789 [0,68; 0,88] |
-| E3: cor + estatistica + entropia + textura (melhor pela VC) | 0,855 | 0,718 [0,60; 0,82] |
-| E5a: vetor completo (115 dimensoes) | 0,848 | 0,762 [0,64; 0,87] |
-| E8b: E3 + mediana 3x3 (**modelo final**, SVM RBF) | 0,861 | 0,764 [0,66; 0,86] |
-| E9i: trivial (fonte, tamanho, brilho) | 0,656 | 0,632 [0,54; 0,73] |
+| E0: pixels crus RGB 32x32 | 0,762 | 0,727 [0,62; 0,83] |
+| E1: so cor (**modelo final**, melhor pela VC) | 0,844 | 0,742 [0,63; 0,84] |
+| E4: cor + estatistica + entropia + textura + frequencia | 0,837 | 0,736 [0,63; 0,84] |
+| E5a: vetor completo (115 dimensoes) | 0,834 | 0,712 [0,60; 0,82] |
+| E9i: trivial (fonte, tamanho, brilho) | 0,622 | 0,599 [0,51; 0,69] |
 
 - **O dataset tem copias aumentadas de si mesmo.** 85% das imagens BHD sao copias rotacionadas ou cisalhadas
   de outras. Sem tratar isso, o teste chegava a F1 de 0,97 por vazamento. A desrotacao e o phash invariante
   (D-018) corrigem o problema.
-- **As caracteristicas manuais superam os pixels crus na VC** (0,855 contra 0,773). O ganho se concentra em
-  saudavel x branqueado: o recall fora da dobra sobe cerca de 0,1 nessas classes. Na CV aninhada so com BHD, o
-  ganho e pequeno mas consistente (+0,022, IC [0,002; 0,042]).
-- **O teste (239 imagens) nao decide E3 contra E0.** A diferenca tem IC [-0,18; 0,04] e se deve inteira a 7 cenas
-  de corais mortos do BHD: trocando so essas 24 predicoes pelas do E0, o E3 vai de 0,718 para 0,791.
-- **A classe "morto" depende da fonte.** Os mortos do EILAT sao reconhecidos (recall de 0,96 a 1,00); os do BHD
-  quase nunca (0,20 a 0,28).
+- **As caracteristicas manuais superam os pixels crus na VC** (0,844 contra 0,762), e a cor sozinha ja atinge o
+  melhor valor: os demais grupos nao acrescentam nada mensuravel. O ganho se concentra em saudavel x branqueado:
+  o recall fora da dobra sobe de 0,08 a 0,15 nessas classes. Na CV aninhada so com BHD, o ganho e pequeno mas
+  consistente (+0,043, IC [0,003; 0,080]).
+- **O teste (239 imagens) nao decide E1 contra E0.** A diferenca e +0,015 com IC [-0,11; 0,15]. Os 24 mortos do
+  BHD no teste (7 cenas) pesam muito: o E0 acerta 12 e o E1 7; trocando so essas 24 predicoes, o E1 vai de 0,742
+  para 0,766.
+- **A classe "morto" depende da fonte.** Os mortos do EILAT sao reconhecidos (recall de 0,97 a 0,99); os do BHD
+  quase nunca (0,24 no E0 e 0,46 no E1).
 
 ## Requisitos do trabalho e onde estao
 
@@ -39,11 +41,11 @@ F1 macro (detalhes em `experiments/results/summary.md` e no notebook 04):
 | Transformacao em frequencia | DCT 8x8 por matriz, energia por bandas em zigue-zague, phash (`src/frequency.py`) |
 | Compressao | quantizacao JPEG (q = 10, 50, 90), PSNR, taxa de compressao e codificacao de Huffman (`src/frequency.py`, `scripts/compute_compression_stats.py`) |
 | Analise descritiva | histogramas, entropia global e local, momentos, momentos circulares do matiz, GLCM (`src/descriptors.py`, `src/texture.py`) |
-| Aprendizado visual | KNN e SVM (linear e RBF) com busca em grade e validacao cruzada agrupada (`src/models.py`) |
+| Aprendizado visual | Random Forest com busca em grade e validacao cruzada agrupada (`src/models.py`) |
 | Todas as imagens | todas as etapas rodam sobre as 1594 imagens do manifest (`src/features.py::extract_dataset`) |
 | Imagens pre-processadas no modelo | o vetor de 115 caracteristicas sai das imagens desrotacionadas, reduzidas e balanceadas |
 | Resultados visuais e quantitativos | `experiments/eda`, `experiments/figures`, `experiments/results`, notebooks 01-04, dashboard |
-| Hiperparametros | grades em `configs/pipeline.yaml`; curvas de k e mapas C x gamma em `experiments/figures/sensitivity_*`; E7 (KNN x SVM, com e sem PCA) |
+| Hiperparametros | grades em `configs/pipeline.yaml`; curva de arvores e mapa max_depth x max_features em `experiments/figures/sensitivity_rf_*`; E7 (Random Forest com e sem PCA) |
 
 ## Bibliotecas e implementacao manual
 
@@ -131,8 +133,8 @@ aninhada do E9(ii). Com 16 nucleos, extracao e experimentos completos levam da o
 4. **Divisao.** StratifiedGroupKFold(20) por grupo: 14 dobras para treino, 3 para validacao e 3 para teste. Nenhum
    grupo aparece em dois conjuntos.
 5. **Modelo.** Pipeline sklearn com VarianceThreshold, filtro de correlacao (|r| > 0,95), padronizacao, PCA
-   opcional e KNN ou SVM. A busca em grade usa CV agrupada de 5 dobras no treino, com F1 macro como criterio; em
-   empate, vence o modelo mais simples. Depois o modelo e reajustado em treino + validacao e avaliado uma unica
+   opcional e Random Forest. A busca em grade usa CV agrupada de 5 dobras no treino, com F1 macro como criterio.
+   Depois o modelo e reajustado em treino + validacao e avaliado uma unica
    vez no teste.
 6. **Incerteza.** O IC 95% do F1 macro no teste vem de bootstrap por grupo (1000 reamostragens); as diferencas
    entre experimentos usam bootstrap pareado.
@@ -146,7 +148,7 @@ aninhada do E9(ii). Com 16 nucleos, extracao e experimentos completos levam da o
 | E5b | Vetor completo calculado so dentro da mascara do coral (Otsu em V + morfologia) |
 | E5c | Ablacao leave-one-group-out sobre o vetor completo |
 | E6 | Sem Gray World |
-| E7 | KNN x SVM, com e sem PCA |
+| E7 | Random Forest com e sem PCA |
 | E8a/b/c | Pre-filtros: gaussiano, mediana, equalizacao de V |
 | E9 | Atalhos: (i) classificador trivial (fonte, tamanho, brilho), (ii) so BHD com CV aninhada, (iii) erro por fonte no teste, (iv) recall por fonte e classe na VC |
 | E10 | Sem desrotacao (D-018): quanto os cantos pretos inflariam o resultado |
@@ -163,7 +165,7 @@ aninhada do E9(ii). Com 16 nucleos, extracao e experimentos completos levam da o
 | D-005/D-006 | HSV com H em graus; cinza com pesos BT.601, quantizado em 8 bits |
 | D-007/D-008/D-014 | GLCM com 32 niveis, d = 1 e 4 angulos; LBP uniforme (8,1) e (16,2), este compactado em 10 bins |
 | D-009 | DCT 8x8 com quantizacao JPEG q = 50 para as caracteristicas e q = 10/50/90 para a analise de compressao |
-| D-010 | Em empate de F1, vence o modelo mais simples (SVM linear < KNN < SVM RBF) |
+| D-010 | Com uma unica familia de modelos (Random Forest), nao ha desempate entre modelos; na branch `main` valia "SVM linear < KNN < SVM RBF" |
 | D-013/D-015 | Corte central quadrado; reducao por media de area (sem aliasing) |
 | D-016 | CV aninhada para o E9(ii) |
 | D-017/D-018 | Grupos por phash com tau limitado a 3% das imagens por grupo; phash da imagem canonica, invariante a rotacoes de 90 graus e espelhos |

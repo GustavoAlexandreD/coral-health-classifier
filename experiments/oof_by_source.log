@@ -1,10 +1,10 @@
-E0 {'params': {'model': 'svm_rbf', 'C': 10, 'gamma': 'scale', 'class_weight': None, 'pca': False}, 'oof_f1': 0.7727115327428041}
-E3 {'params': {'model': 'svm_rbf', 'C': 0.1, 'gamma': 'scale', 'class_weight': None, 'pca': False}, 'oof_f1': 0.8546327870920978}
-experiment         E0    E3
+E0 {'params': {'model': 'rf', 'n_estimators': 500, 'max_depth': None, 'max_features': 'log2', 'min_samples_leaf': 1, 'class_weight': 'balanced', 'pca': False}, 'oof_f1': 0.7626731963953043}
+E1 {'params': {'model': 'rf', 'n_estimators': 200, 'max_depth': None, 'max_features': 'log2', 'min_samples_leaf': 1, 'class_weight': 'balanced', 'pca': False}, 'oof_f1': 0.845044812801769}
+experiment         E0    E1
 source label               
-BHD    bleached  0.73  0.86
-       dead      0.28  0.20
-       healthy   0.84  0.97
-BU     bleached  0.73  0.82
-       healthy   0.85  0.96
-EILAT  dead      0.96  0.99
+BHD    bleached  0.72  0.79
+       dead      0.24  0.46
+       healthy   0.85  0.93
+BU     bleached  0.65  0.80
+       healthy   0.86  0.94
+EILAT  dead      0.97  0.99

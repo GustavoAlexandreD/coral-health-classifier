@@ -1,55 +1,53 @@
-E0         svm_rbf    CV=0.773 val=0.864 teste=0.789 [0.684, 0.882] (107.1 s)
-E1         svm_rbf    CV=0.843 val=0.840 teste=0.697 [0.587, 0.801] (4.0 s)
-E2         svm_rbf    CV=0.850 val=0.837 teste=0.754 [0.636, 0.862] (3.4 s)
-E3         svm_rbf    CV=0.855 val=0.808 teste=0.718 [0.601, 0.823] (3.8 s)
-E4         svm_rbf    CV=0.847 val=0.823 teste=0.720 [0.601, 0.828] (4.0 s)
-E5a        svm_rbf    CV=0.848 val=0.866 teste=0.762 [0.644, 0.869] (3.8 s)
-E5b        svm_rbf    CV=0.829 val=0.849 teste=0.766 [0.671, 0.861] (4.0 s)
-E5c-color  svm_rbf    CV=0.815 val=0.886 teste=0.720 [0.605, 0.819] (10.7 s)
-E5c-stats  svm_rbf    CV=0.845 val=0.876 teste=0.758 [0.638, 0.865] (3.7 s)
-E5c-entropy svm_rbf    CV=0.838 val=0.829 teste=0.720 [0.601, 0.828] (3.9 s)
-E5c-texture svm_rbf    CV=0.861 val=0.839 teste=0.754 [0.636, 0.862] (3.5 s)
-E5c-frequency svm_rbf    CV=0.847 val=0.808 teste=0.718 [0.601, 0.823] (4.0 s)
-E5c-edges  svm_rbf    CV=0.847 val=0.823 teste=0.720 [0.601, 0.828] (4.0 s)
-E6         svm_rbf    CV=0.828 val=0.850 teste=0.796 [0.688, 0.889] (3.9 s)
-E7-knn     knn        CV=0.823 val=0.827 teste=0.713 [0.610, 0.813] (2.4 s)
-E7-svm     svm_rbf    CV=0.855 val=0.808 teste=0.718 [0.601, 0.823] (3.2 s)
-E7-knn-pca knn        CV=0.817 val=0.827 teste=0.747 [0.632, 0.847] (2.4 s)
-E7-svm-pca svm_rbf    CV=0.854 val=0.819 teste=0.707 [0.589, 0.817] (9.6 s)
-E8a        svm_rbf    CV=0.842 val=0.808 teste=0.761 [0.651, 0.856] (3.6 s)
-E8b        svm_rbf    CV=0.861 val=0.831 teste=0.764 [0.659, 0.858] (3.7 s)
-E8c        svm_rbf    CV=0.835 val=0.804 teste=0.761 [0.649, 0.861] (3.7 s)
-E10        svm_rbf    CV=0.854 val=0.880 teste=0.778 [0.683, 0.864] (4.0 s)
-E10-E0     svm_rbf    CV=0.790 val=0.859 teste=0.771 [0.673, 0.858] (101.1 s)
-E9i        svm_linear CV=0.656 val=0.715 teste=0.632 [0.535, 0.730] (3.1 s)
-E9ii E0: F1 medio 0.710 +- 0.047 (252 s)
-E9ii E4: F1 medio 0.731 +- 0.052 (13 s)
-E9ii E5b: F1 medio 0.668 +- 0.057 (13 s)
+E0         rf         CV=0.762 val=0.840 teste=0.727 [0.622, 0.827] (173.0 s)
+E1         rf         CV=0.844 val=0.869 teste=0.742 [0.634, 0.843] (41.4 s)
+E2         rf         CV=0.839 val=0.866 teste=0.724 [0.611, 0.836] (46.3 s)
+E3         rf         CV=0.835 val=0.843 teste=0.714 [0.602, 0.816] (46.8 s)
+E4         rf         CV=0.837 val=0.845 teste=0.736 [0.626, 0.838] (49.1 s)
+E5a        rf         CV=0.834 val=0.862 teste=0.712 [0.601, 0.821] (55.2 s)
+E5b        rf         CV=0.792 val=0.834 teste=0.691 [0.578, 0.802] (60.7 s)
+E5c-color  rf         CV=0.798 val=0.763 teste=0.741 [0.634, 0.838] (43.6 s)
+E5c-stats  rf         CV=0.831 val=0.846 teste=0.730 [0.619, 0.825] (46.9 s)
+E5c-entropy rf         CV=0.831 val=0.841 teste=0.730 [0.619, 0.834] (42.8 s)
+E5c-texture rf         CV=0.835 val=0.861 teste=0.724 [0.612, 0.829] (45.9 s)
+E5c-frequency rf         CV=0.831 val=0.843 teste=0.737 [0.624, 0.838] (43.7 s)
+E5c-edges  rf         CV=0.837 val=0.845 teste=0.736 [0.626, 0.838] (45.1 s)
+E6         rf         CV=0.844 val=0.905 teste=0.797 [0.689, 0.895] (46.9 s)
+E7-rf      rf         CV=0.844 val=0.869 teste=0.742 [0.634, 0.843] (35.4 s)
+E7-rf-pca  rf         CV=0.826 val=0.808 teste=0.749 [0.640, 0.852] (36.6 s)
+E8a        rf         CV=0.834 val=0.836 teste=0.738 [0.625, 0.838] (37.0 s)
+E8b        rf         CV=0.834 val=0.847 teste=0.752 [0.645, 0.852] (41.3 s)
+E8c        rf         CV=0.829 val=0.800 teste=0.755 [0.647, 0.852] (41.7 s)
+E10        rf         CV=0.842 val=0.846 teste=0.787 [0.686, 0.872] (42.2 s)
+E10-E0     rf         CV=0.792 val=0.875 teste=0.780 [0.692, 0.858] (154.0 s)
+E9i        rf         CV=0.622 val=0.634 teste=0.599 [0.507, 0.688] (29.3 s)
+E9ii E0: F1 medio 0.661 +- 0.042 (897 s)
+E9ii E4: F1 medio 0.704 +- 0.069 (306 s)
+E9ii E5b: F1 medio 0.665 +- 0.050 (387 s)
 {
- "best_input": "E3",
+ "best_input": "E1",
  "G2": {
-  "best": "E3",
-  "diff_vs_E0": -0.07117361852688209,
-  "ci_lo": -0.18185874590514506,
-  "ci_hi": 0.038582742343289435,
+  "best": "E1",
+  "diff_vs_E0": 0.014565369352895874,
+  "ci_lo": -0.11021155289395944,
+  "ci_hi": 0.15180114536548367,
   "outcome": "nao comprovado"
  },
  "E6": {
   "from": "E5a",
-  "gray_world_gain": -0.034312687367230144,
-  "ci_lo": -0.11498464034080427,
-  "ci_hi": 0.048297443688533656
+  "gray_world_gain": -0.08503811304001663,
+  "ci_lo": -0.16754521612437548,
+  "ci_hi": -0.014151070287797997
  },
  "H3": {
-  "E4_minus_trivial": 0.08800468799935313,
-  "ci_lo": -0.00046006591612399953,
-  "ci_hi": 0.16408905130923473,
-  "outcome": "inconclusivo"
+  "E4_minus_trivial": 0.13678249178663915,
+  "ci_lo": 0.022626989597286127,
+  "ci_hi": 0.24658825181233782,
+  "outcome": "nao basta"
  },
  "final_model": {
-  "experiment": "E8b",
-  "cv_f1": 0.861495704099579,
-  "test_f1": 0.763924640291335
+  "experiment": "E1",
+  "cv_f1": 0.8440232657282494,
+  "test_f1": 0.7417601545509006
  }
 }
-tempo total: 644.1 s
+tempo total: 2912.5 s

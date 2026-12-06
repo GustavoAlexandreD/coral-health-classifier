@@ -71,16 +71,11 @@ bootstrap:
   n: 1000
 
 grids:                         # secao 9.2
-  knn:
-    n_neighbors: [1, 3, 5, 7, 9, 11, 15]
-    metric: [euclidean, manhattan, cosine]
-    weights: [uniform, distance]
-  svm_linear:
-    C: [0.1, 1, 10, 100]
-    class_weight: [null, balanced]
-  svm_rbf:
-    C: [0.1, 1, 10, 100]
-    gamma: [scale, 0.001, 0.01, 0.1]
+  rf:
+    n_estimators: [200, 500]
+    max_depth: [null, 10, 20]
+    max_features: [sqrt, log2]
+    min_samples_leaf: [1, 3]
     class_weight: [null, balanced]
 
 paths:

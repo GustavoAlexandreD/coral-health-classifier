@@ -16,9 +16,11 @@ def test_smoke_pipeline(synthetic_manifest, cfg, tmp_path):
     y = m["label"].map({"healthy": 0, "bleached": 1, "dead": 2}).to_numpy()
     groups = m["source_group"].to_numpy()
     tr, te = np.arange(21), np.arange(21, 30)
-    small = dict(cfg, grids=dict(cfg["grids"], knn=dict(cfg["grids"]["knn"], n_neighbors=[1, 3, 5])))
+    small = dict(cfg, grids=dict(cfg["grids"], rf=dict(cfg["grids"]["rf"], n_estimators=[20], max_depth=[None, 5],
+                                                       max_features=["sqrt"], min_samples_leaf=[1],
+                                                       class_weight=[None])))
     searches = {f: MD.grid_search(X[tr], y[tr], groups[tr], f, n_folds=3, cfg=small, n_jobs=1)
-                for f in ("knn", "svm")}
+                for f in ("rf",)}
     _, best = MD.select_best(searches)
     final = MD.fit_final(best.best_estimator_, X[tr], y[tr])
     pred = final.predict(X[te])

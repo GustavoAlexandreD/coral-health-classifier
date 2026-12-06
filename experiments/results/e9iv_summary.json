@@ -1,22 +1,26 @@
 {
   "E0": {
     "params": {
-      "model": "svm_rbf",
-      "C": 10,
-      "gamma": "scale",
-      "class_weight": null,
+      "model": "rf",
+      "n_estimators": 500,
+      "max_depth": null,
+      "max_features": "log2",
+      "min_samples_leaf": 1,
+      "class_weight": "balanced",
       "pca": false
     },
-    "oof_f1": 0.7727115327428041
+    "oof_f1": 0.7626731963953043
   },
-  "E3": {
+  "E1": {
     "params": {
-      "model": "svm_rbf",
-      "C": 0.1,
-      "gamma": "scale",
-      "class_weight": null,
+      "model": "rf",
+      "n_estimators": 200,
+      "max_depth": null,
+      "max_features": "log2",
+      "min_samples_leaf": 1,
+      "class_weight": "balanced",
       "pca": false
     },
-    "oof_f1": 0.8546327870920978
+    "oof_f1": 0.845044812801769
   }
 }

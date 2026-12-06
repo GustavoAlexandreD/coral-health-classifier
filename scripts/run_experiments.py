@@ -22,11 +22,6 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-import warnings  # noqa: E402
-
-# SVC(probability=True) esta depreciado no sklearn 1.9 mas segue valido ate 1.11 (versao fixada em requirements)
-warnings.filterwarnings("ignore", message="The `probability` parameter was deprecated", category=FutureWarning)
-
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
@@ -86,7 +81,7 @@ class Runner:
 
     # ------------------------------------------------------------ protocolo
     def run(self, exp: str, X: np.ndarray, description: str = "", selection: bool = True,
-            use_pca: bool = False, families=("knn", "svm"), spec: dict | None = None) -> dict:
+            use_pca: bool = False, families=("rf",), spec: dict | None = None) -> dict:
         t0 = time.time()
         tr, va, te = self.tr, self.va, self.te
         searches = {f: MD.grid_search(X[tr], self.y[tr], self.groups[tr], f, seed=self.seed,
@@ -95,7 +90,7 @@ class Runner:
         fam, gs = MD.select_best(searches)
         best = gs.best_estimator_
         val_pred = best.predict(X[va])
-        final = MD.fit_final(best, X[self.trva], self.y[self.trva], seed=self.seed)
+        final = MD.fit_final(best, X[self.trva], self.y[self.trva])
         pred = final.predict(X[te])
         proba = final.predict_proba(X[te])
         f1, lo, hi = EV.bootstrap_ci(self.y[te], pred, self.groups[te], self.labels, self.n_boot, self.seed)
@@ -264,25 +259,21 @@ def experiment_e9ii(R: Runner, inputs: dict) -> dict:
 # ---------------------------------------------------------------- figuras
 
 def sensitivity_figures(R: Runner, exp: str) -> None:
-    """Curva F1 x k (VC e validacao) e mapa C x gamma (VC) do experimento escolhido (secao 9.4)."""
+    """Curva F1 x numero de arvores (VC e validacao) e mapa max_depth x max_features (VC) (secao 9.4)."""
     searches = R.searches[exp]
     X = R.specs[exp]["X"]
-    if "knn" in searches:
-        cvr = pd.DataFrame(searches["knn"].cv_results_)
-        best = searches["knn"].best_estimator_
-        rows = []
-        for k in R.cfg["grids"]["knn"]["n_neighbors"]:
-            est = MD.with_params(best, clf__n_neighbors=k).fit(X[R.tr], R.y[R.tr])
-            rows.append({"k": k, "val_f1": EV.f1_macro(R.y[R.va], est.predict(X[R.va]), R.labels)})
-        val = pd.DataFrame(rows)
-        val.to_csv(R.res_dir / f"sensitivity_k_val_{exp}.csv", index=False)
-        EV.plot_k_curve(cvr, R.fig_dir / f"sensitivity_knn_k_{exp}.png", val_curve=val,
-                        title=f"KNN ({exp}): F1 macro x k")
-    if "svm" in searches:
-        cvr = pd.DataFrame(searches["svm"].cv_results_)
-        cvr["param_clf"] = cvr["param_clf"].astype(str)
-        EV.plot_c_gamma_heatmap(cvr, R.fig_dir / f"sensitivity_svm_c_gamma_{exp}.png",
-                                title=f"SVM RBF ({exp}): F1 macro (VC)")
+    cvr = pd.DataFrame(searches["rf"].cv_results_)
+    best = searches["rf"].best_estimator_
+    rows = []
+    for n in R.cfg["grids"]["rf"]["n_estimators"]:
+        est = MD.with_params(best, clf__n_estimators=n).fit(X[R.tr], R.y[R.tr])
+        rows.append({"n_estimators": n, "val_f1": EV.f1_macro(R.y[R.va], est.predict(X[R.va]), R.labels)})
+    val = pd.DataFrame(rows)
+    val.to_csv(R.res_dir / f"sensitivity_trees_val_{exp}.csv", index=False)
+    EV.plot_trees_curve(cvr, R.fig_dir / f"sensitivity_rf_trees_{exp}.png", val_curve=val,
+                        title=f"Random Forest ({exp}): F1 macro x arvores")
+    EV.plot_depth_features_heatmap(cvr, R.fig_dir / f"sensitivity_rf_depth_{exp}.png",
+                                   title=f"Random Forest ({exp}): F1 macro (VC)")
 
 
 def error_figures(R: Runner, exp: str) -> None:
@@ -403,13 +394,12 @@ def main() -> None:
     summary["E6"] = {"from": e6_from, "gray_world_gain": d6[0], "ci_lo": d6[1], "ci_hi": d6[2]}
 
     if not args.minimal:
-        # E7: KNN x SVM, com e sem PCA, sobre a melhor entrada.
+        # E7: Random Forest com e sem PCA, sobre a melhor entrada.
         sp = R.specs[best_input]
         for pca in (False, True):
-            for fam in ("knn", "svm"):
-                R.run(f"E7-{fam}{'-pca' if pca else ''}", sp["X"], families=(fam,), use_pca=pca,
-                      description=f"{best_input}, {fam.upper()}{' + PCA 95%' if pca else ''}",
-                      spec={"X": sp["X"], "groups": sp["groups"], "flags": sp["flags"]})
+            R.run(f"E7-rf{'-pca' if pca else ''}", sp["X"], families=("rf",), use_pca=pca,
+                  description=f"{best_input}, Random Forest{' + PCA 95%' if pca else ''}",
+                  spec={"X": sp["X"], "groups": sp["groups"], "flags": sp["flags"]})
         # E8: pre-filtros espaciais sobre a melhor entrada.
         for tag, extra in (("E8a", {"denoise": "gaussian"}), ("E8b", {"denoise": "median"}),
                            ("E8c", {"equalize": True})):

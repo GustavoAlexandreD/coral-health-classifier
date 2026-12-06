@@ -38,7 +38,7 @@ def main() -> None:
     files = [eda / "derotation_examples.png", eda / "pair_distance_hist.png", eda / "residual_leak_pairs.png",
              eda / "resolution_by_source.png", eda / "examples_by_class.png",
              fig / "experiments_f1.png", fig / "e9iv_recall_by_source.png", fig / "ablation_e5c.png",
-             fig / "e7_models.png", fig / f"sensitivity_knn_k_{best}.png", fig / f"sensitivity_svm_c_gamma_{best}.png",
+             fig / "e7_models.png", fig / f"sensitivity_rf_trees_{best}.png", fig / f"sensitivity_rf_depth_{best}.png",
              fig / f"confusion_by_source_{best}.png", fig / f"confusion_by_source_E0.png",
              fig / f"error_gallery_{best}.png", fig / "h1_band_energy.png", fig / "mask_gallery.png"]
     for f in files:

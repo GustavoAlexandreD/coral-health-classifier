@@ -1,4 +1,4 @@
-"""Modelos (RF-12 a RF-14, RF-23): pos-features, KNN e SVM, busca em grade e serializacao.
+"""Modelos (RF-12 a RF-14, RF-23): pos-features, Random Forest, busca em grade e serializacao.
 
 Todo o pos-processamento (variancia, correlacao, z-score, PCA) fica dentro de um
 Pipeline do scikit-learn, ajustado so nos dados de treino de cada dobra (C4).
@@ -13,24 +13,20 @@ import numpy as np
 import sklearn
 from sklearn.base import BaseEstimator, TransformerMixin, clone
 from sklearn.decomposition import PCA
+from sklearn.ensemble import RandomForestClassifier
 from sklearn.feature_selection import VarianceThreshold
 from sklearn.model_selection import GridSearchCV, StratifiedGroupKFold
-from sklearn.neighbors import KNeighborsClassifier
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
-from sklearn.svm import SVC
 from sklearn.metrics import f1_score
 
 DEFAULT_GRIDS = {
-    "knn": {"n_neighbors": [1, 3, 5, 7, 9, 11, 15], "metric": ["euclidean", "manhattan", "cosine"],
-            "weights": ["uniform", "distance"]},
-    "svm_linear": {"C": [0.1, 1, 10, 100], "class_weight": [None, "balanced"]},
-    "svm_rbf": {"C": [0.1, 1, 10, 100], "gamma": ["scale", 0.001, 0.01, 0.1],
-                "class_weight": [None, "balanced"]},
+    "rf": {"n_estimators": [200, 500], "max_depth": [None, 10, 20], "max_features": ["sqrt", "log2"],
+           "min_samples_leaf": [1, 3], "class_weight": [None, "balanced"]},
 }
 
-# D-010: em empate de F1, o modelo mais simples (menor posto).
-SIMPLICITY_RANK = {"svm_linear": 0, "knn": 1, "svm_rbf": 2}
+# D-010: com uma unica familia (Random Forest) nao ha empate entre modelos a resolver.
+SIMPLICITY_RANK = {"rf": 0}
 
 
 class CorrelationFilter(BaseEstimator, TransformerMixin):
@@ -79,32 +75,26 @@ def make_pipeline(selection: bool = True, use_pca: bool = False, cfg: dict | Non
     steps.append(("scaler", StandardScaler()))
     steps.append(("pca", PCA(n_components=post.get("pca_variance", 0.95), svd_solver="full")
                   if use_pca else "passthrough"))
-    steps.append(("clf", clf if clf is not None else KNeighborsClassifier()))
+    steps.append(("clf", clf if clf is not None else RandomForestClassifier(random_state=42, n_jobs=1)))
     return Pipeline(steps)
 
 
-def param_grid(family: str, cfg: dict | None = None, seed: int = 42) -> list[dict]:
-    """Grade de hiperparametros da familia 'knn' ou 'svm' (linear + RBF), secao 9.2."""
-    if family == "knn":
-        g = _grid(cfg, "knn")
-        return [{"clf": [KNeighborsClassifier(algorithm="brute")],
-                 "clf__n_neighbors": list(g["n_neighbors"]), "clf__metric": list(g["metric"]),
-                 "clf__weights": list(g["weights"])}]
-    if family == "svm":
-        gl, gr = _grid(cfg, "svm_linear"), _grid(cfg, "svm_rbf")
-        return [{"clf": [SVC(kernel="linear", random_state=seed)], "clf__C": list(gl["C"]),
-                 "clf__class_weight": list(gl["class_weight"])},
-                {"clf": [SVC(kernel="rbf", random_state=seed)], "clf__C": list(gr["C"]),
-                 "clf__gamma": list(gr["gamma"]), "clf__class_weight": list(gr["class_weight"])}]
+def param_grid(family: str = "rf", cfg: dict | None = None, seed: int = 42) -> list[dict]:
+    """Grade de hiperparametros do Random Forest, secao 9.2."""
+    if family == "rf":
+        g = _grid(cfg, "rf")
+        # n_jobs=1 na floresta: o paralelismo fica na busca em grade (uma configuracao por processo)
+        return [{"clf": [RandomForestClassifier(random_state=seed, n_jobs=1)],
+                 "clf__n_estimators": list(g["n_estimators"]), "clf__max_depth": list(g["max_depth"]),
+                 "clf__max_features": list(g["max_features"]),
+                 "clf__min_samples_leaf": list(g["min_samples_leaf"]),
+                 "clf__class_weight": list(g["class_weight"])}]
     raise ValueError(family)
 
 
 def model_kind(estimator) -> str:
-    """'knn', 'svm_linear' ou 'svm_rbf' de um Pipeline ou classificador."""
-    clf = estimator.named_steps["clf"] if isinstance(estimator, Pipeline) else estimator
-    if isinstance(clf, KNeighborsClassifier):
-        return "knn"
-    return "svm_linear" if clf.kernel == "linear" else "svm_rbf"
+    """'rf' (unica familia de modelos)."""
+    return "rf"
 
 
 def grid_search(X: np.ndarray, y: np.ndarray, groups: np.ndarray, family: str, seed: int = 42,
@@ -128,12 +118,9 @@ def select_best(searches: dict[str, GridSearchCV], tol: float = 1e-9) -> tuple[s
     return fam, gs
 
 
-def fit_final(estimator, X: np.ndarray, y: np.ndarray, probability: bool = True, seed: int = 42):
+def fit_final(estimator, X: np.ndarray, y: np.ndarray):
     """Reajusta uma configuracao escolhida (clone) em todo o conjunto dado (treino + validacao)."""
-    est = clone(estimator)
-    if probability and isinstance(est.named_steps["clf"], SVC):
-        est.set_params(clf__probability=True, clf__random_state=seed)
-    return est.fit(X, y)
+    return clone(estimator).fit(X, y)
 
 
 def with_params(estimator, **params):
@@ -144,21 +131,15 @@ def with_params(estimator, **params):
 def describe_params(estimator) -> dict:
     """Hiperparametros relevantes do classificador de um pipeline."""
     clf = estimator.named_steps["clf"]
-    kind = model_kind(estimator)
-    if kind == "knn":
-        keys = ("n_neighbors", "metric", "weights")
-    elif kind == "svm_linear":
-        keys = ("C", "class_weight")
-    else:
-        keys = ("C", "gamma", "class_weight")
-    out = {"model": kind}
+    keys = ("n_estimators", "max_depth", "max_features", "min_samples_leaf", "class_weight")
+    out = {"model": model_kind(estimator)}
     out.update({k: getattr(clf, k) for k in keys})
     out["pca"] = estimator.named_steps["pca"] != "passthrough"
     return out
 
 
 def nested_cv(X: np.ndarray, y: np.ndarray, groups: np.ndarray, seed: int = 42, outer: int = 5,
-              repeats: int = 3, inner: int = 3, families=("knn", "svm"), selection: bool = True,
+              repeats: int = 3, inner: int = 3, families=("rf",), selection: bool = True,
               cfg: dict | None = None, n_jobs: int = -1, pipeline: Pipeline | None = None,
               fixed_estimator=None) -> dict:
     """Validacao cruzada aninhada agrupada (D-016): outer x repeats dobras externas.

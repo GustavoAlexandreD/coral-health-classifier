@@ -6,6 +6,8 @@ from sklearn.pipeline import Pipeline
 from src import models as MD
 
 SEEN: list[set] = []
+SMALL = {"grids": {"rf": {"n_estimators": [10], "max_depth": [None, 3], "max_features": ["sqrt"],
+                          "min_samples_leaf": [1], "class_weight": [None]}}}
 
 
 class Recorder(BaseEstimator, TransformerMixin):
@@ -35,7 +37,7 @@ def test_grid_search_fits_only_on_fold_train(rng):
     X, y, groups = _data(rng)
     train = np.arange(0, 90)
     SEEN.clear()
-    MD.grid_search(X[train], y[train], groups[train], "knn", n_folds=3, n_jobs=1, pipeline=_pipe())
+    MD.grid_search(X[train], y[train], groups[train], "rf", n_folds=3, n_jobs=1, pipeline=_pipe(), cfg=SMALL)
     assert SEEN and all(s <= set(train.tolist()) for s in SEEN)
     assert max(len(s) for s in SEEN) == len(train)  # refit final so no treino
     assert all(len(s) < len(train) for s in SEEN[:-1])  # dobras: subconjuntos proprios
@@ -51,7 +53,7 @@ def test_scaler_fitted_on_train_only(rng):
 def test_nested_cv_inner_never_sees_outer_test(rng):
     X, y, groups = _data(rng, 90)
     SEEN.clear()
-    res = MD.nested_cv(X, y, groups, outer=3, repeats=1, inner=2, families=("knn",), n_jobs=1, pipeline=_pipe())
+    res = MD.nested_cv(X, y, groups, outer=3, repeats=1, inner=2, families=("rf",), n_jobs=1, pipeline=_pipe(), cfg=SMALL)
     # Cada dobra externa gera 2 fits internos + 1 refit; nenhum pode conter indices de teste externo.
     per_fold = len(SEEN) // len(res["folds"])
     for k, fold in enumerate(res["folds"]):
