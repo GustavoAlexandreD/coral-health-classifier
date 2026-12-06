@@ -24,7 +24,7 @@ def otsu_threshold(channel: np.ndarray, bins: int = 256) -> float:
         m1 = np.cumsum(counts * centers) / w1
         m2 = (np.cumsum((counts * centers)[::-1]) / w2[::-1])[::-1]
     between = w1[:-1] * w2[1:] * (m1[:-1] - m2[1:]) ** 2
-    return float(centers[int(np.nanargmax(between))])
+    return float(edges[int(np.nanargmax(between)) + 1])
 
 
 def disk(radius: int) -> np.ndarray:
@@ -34,11 +34,16 @@ def disk(radius: int) -> np.ndarray:
 
 
 def _morph(mask: np.ndarray, se: np.ndarray, erode_op: bool) -> np.ndarray:
+    mask = np.asarray(mask, dtype=bool)
     se = np.asarray(se, dtype=bool)
+    if mask.ndim != 2 or mask.size == 0:
+        raise ValueError("Máscara inválida")
+    if se.ndim != 2 or not se.any():
+        raise ValueError("Elemento estruturante inválido")
     kh, kw = se.shape
-    # Fora da imagem: 1 na erosao e 0 na dilatacao (a borda nao altera o resultado).
-    padded = np.pad(np.asarray(mask, bool), ((kh // 2, kh // 2), (kw // 2, kw // 2)),
-                    constant_values=erode_op)
+    if kh % 2 == 0 or kw % 2 == 0:
+        raise ValueError("O elemento estruturante deve possuir dimensões ímpares")
+    padded = np.pad(mask, ((kh // 2, kh // 2), (kw // 2, kw // 2)), constant_values=erode_op)
     win = sliding_window_view(padded, (kh, kw))[:, :, se]
     return win.all(axis=-1) if erode_op else win.any(axis=-1)
 
@@ -68,8 +73,11 @@ def coral_mask(hsv: np.ndarray, channel: str = "V", se_size: int = 5,
     que cobre a maior parte do quadrado central e tomado como coral. Se a mascara
     cobrir menos de `min_cover` ou mais de `max_cover`, usa a imagem inteira (fallback).
     """
-    ch = hsv[..., 2] if channel.upper() == "V" else hsv[..., 1]
-    fg = ch > otsu_threshold(ch)
+    hsv = np.asarray(hsv)
+    channel = channel.upper()
+    ch = hsv[..., 2] if channel == "V" else hsv[..., 1]
+
+    fg = ch >= otsu_threshold(ch)
     h, w = fg.shape
     center = fg[h // 4: h - h // 4, w // 4: w - w // 4]
     if center.mean() < 0.5:

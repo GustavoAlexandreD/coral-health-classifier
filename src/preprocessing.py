@@ -30,11 +30,10 @@ def _corner_flags(black: np.ndarray) -> list[bool]:
 
 
 def _edge_runs(black: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Comprimento do trecho preto encostado na borda esquerda e na direita de cada linha."""
     n = black.shape[1]
     full = black.all(axis=1)
     left = np.where(full, n, np.argmin(black, axis=1))
-    right = np.where(full, 0, np.argmin(black[:, ::-1], axis=1))
+    right = np.where(full, n, np.argmin(black[:, ::-1], axis=1))
     return left, right
 
 
@@ -64,6 +63,8 @@ def estimate_rotation(img: np.ndarray, black_thr: float = 0.02) -> tuple[float, 
     h, w = img.shape[:2]
     s = min(h, w)
     black = _black_mask(img, black_thr)
+    if black.all():
+        return 0.0, 1.0, None
     if h != w or sum(_corner_flags(black)) < 3:
         return 0.0, 1.0, None
     v = _square_vertices(black)
@@ -153,6 +154,8 @@ def derotate(img: np.ndarray, black_thr: float = 0.02, margin: float = 0.03) -> 
     if img.ndim < 2 or img.shape[0] != img.shape[1]:
         return img.copy(), 0.0
     black = _black_mask(img, black_thr)
+    if black.all():
+        return img.copy(), 0.0
     corners = _corner_flags(black)
     if sum(corners) >= 3:
         theta, scale, center = estimate_rotation(img, black_thr)
