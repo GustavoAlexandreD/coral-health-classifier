@@ -1,9 +1,8 @@
 """Avaliacao (RF-15, RF-16): metricas, bootstrap por grupo, matrizes de confusao e graficos."""
 from __future__ import annotations
 
-from pathlib import Path
-
 import sys
+from pathlib import Path
 
 import matplotlib
 
@@ -13,6 +12,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, precision_recall_fscore_support  # noqa: E402
+from sklearn.svm import SVC  # noqa: E402
 
 # Paleta categorica validada (slots 1-3 passam todos os pares em CVD) e tintas de texto.
 SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
@@ -52,7 +52,7 @@ def compute_metrics(y_true: np.ndarray, y_pred: np.ndarray, labels: list[int],
     return out
 
 
-def f1_macro(y_true: np.ndarray, y_pred: np.ndarray, labels: list[int] | None = None) -> float:
+def f1_macro(y_true: np.ndarray, y_pred: np.ndarray, labels: list[int]) -> float:
     """F1 macro (classes ausentes contam como 0)."""
     return float(f1_score(y_true, y_pred, labels=labels, average="macro", zero_division=0))
 
@@ -104,7 +104,7 @@ def h3_outcome(lo: float, hi: float, margin: float = 0.05) -> str:
     """Desfecho de H3 pelo IC da diferenca (E4 - trivial): 'basta', 'nao basta' ou 'inconclusivo'."""
     if hi < margin:
         return "basta"
-    if lo > 0:
+    if lo > margin:
         return "nao basta"
     return "inconclusivo"
 
@@ -209,7 +209,8 @@ def plot_k_curve(cv_results: pd.DataFrame, path=None, val_curve: pd.DataFrame | 
 def plot_c_gamma_heatmap(cv_results: pd.DataFrame, path=None, title: str = ""):
     """Mapa de calor C x gamma (SVM RBF), melhor class_weight em cada celula."""
     # o repr do SVC RBF omite kernel='rbf' (valor padrao): RBF = tudo que nao e linear
-    sub = cv_results[~cv_results["param_clf"].astype(str).str.contains("linear")].copy()
+    mask = cv_results["param_clf"].map(lambda clf: isinstance(clf, SVC) and clf.kernel == "rbf")
+    sub = cv_results[mask].copy()
     sub["gamma"] = sub["param_clf__gamma"].astype(str)
     sub["C"] = sub["param_clf__C"].astype(float)
     tab = sub.groupby(["gamma", "C"])["mean_test_score"].max().unstack("C")

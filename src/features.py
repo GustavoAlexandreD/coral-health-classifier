@@ -50,6 +50,8 @@ DEFAULT_CFG = {
     "lbp": {"scales": [[8, 1], [16, 2]], "compact": True},
     "dct": {"block": 8, "feature_quality": 50, "energy_fraction": 0.9},
     "mask": {"channel": "V", "se_size": 5, "min_cover": 0.05, "max_cover": 0.95, "min_block_cover": 0.5},
+    "gaussian": {"kernel_size": 5, "sigma": 1.0},
+    "median": {"kernel_size": 3},
 }
 
 
@@ -134,9 +136,11 @@ def preprocess(img_rgb: np.ndarray, cfg: dict, use_mask: bool = False, use_wb: b
     img = np.clip(P.resize_image(img, (size, size)), 0.0, 1.0)
     stages["resized"] = img
     if denoise == "gaussian":
-        img = np.clip(SP.gaussian_filter(img, 5, 1.0), 0.0, 1.0)
+        gc = _get(cfg, "gaussian")
+        img = np.clip(SP.gaussian_filter(img, gc["kernel_size"], gc["sigma"]), 0.0, 1.0)
     elif denoise == "median":
-        img = SP.median_filter(img, 3)
+        mc = _get(cfg, "median")
+        img = SP.median_filter(img, mc["kernel_size"])
     elif denoise != "none":
         raise ValueError(f"denoise invalido: {denoise}")
     stages["filtered"] = img
@@ -262,7 +266,17 @@ def features_from_stages(stages: dict, cfg: dict) -> np.ndarray:
            + _texture(gray, m, _get(cfg, "glcm"), _get(cfg, "lbp"))
            + _frequency(gray, m, _get(cfg, "dct"), mbc)
            + _edges(gray, m))
-    out = np.nan_to_num(np.asarray(vec, dtype=np.float64), nan=0.0, posinf=0.0, neginf=0.0)
+    out = np.asarray(vec, dtype=np.float64)
+
+    names = feature_names(cfg)
+    if out.size != len(names):
+        raise ValueError("Dimensão incorreta do vetor de características")
+
+    invalid = ~np.isfinite(out)
+    if invalid.any():
+        invalid_names = np.asarray(names)[invalid]
+        raise ValueError(f"Descritores inválidos: {invalid_names.tolist()}")
+
     return out
 
 
@@ -333,7 +347,7 @@ def extract_dataset(manifest: pd.DataFrame, cfg: dict, out_dir: str | Path, kind
     """
     out_dir = resolve_path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    ids = manifest["image_id"].astype(str).tolist()
+    ids = (manifest["image_id"].astype(str) + ":" + manifest["sha256"].astype(str)).tolist()
     key = cache_key(cfg, ids, kind=kind, **flags)
     path = out_dir / f"{kind}_{key}.npy"
     if path.exists():
