@@ -44,8 +44,15 @@ def dct2_full(gray: np.ndarray) -> np.ndarray:
 
 
 def _crop_to_blocks(gray: np.ndarray, block: int) -> np.ndarray:
+    gray = np.asarray(gray, dtype=np.float64)
+    if gray.ndim != 2:
+        raise ValueError("A imagem deve estar em tons de cinza")
+    if block <= 0:
+        raise ValueError("O tamanho do bloco deve ser positivo")
     h, w = gray.shape
-    return np.asarray(gray, dtype=np.float64)[: h - h % block, : w - w % block]
+    if h < block or w < block:
+        raise ValueError("Imagem menor que o tamanho do bloco")
+    return gray[:h - h % block, :w - w % block]
 
 
 def dct2_blocks(gray: np.ndarray, block: int = 8) -> np.ndarray:
@@ -80,7 +87,8 @@ def scaled_table(table: np.ndarray, quality: int) -> np.ndarray:
     """Escala a tabela de quantizacao pela qualidade (regra do IJG), passo minimo 1."""
     quality = int(np.clip(quality, 1, 100))
     s = 5000.0 / quality if quality < 50 else 200.0 - 2.0 * quality
-    return np.maximum(np.floor((table * s + 50.0) / 100.0), 1.0)
+    scaled = np.floor((table * s + 50.0) / 100.0)
+    return np.clip(scaled, 1.0, 255.0)
 
 
 def quantize(coefs: np.ndarray, table: np.ndarray = JPEG_LUMA_TABLE, quality: int = 50) -> np.ndarray:
@@ -94,9 +102,18 @@ def dequantize(q: np.ndarray, table: np.ndarray = JPEG_LUMA_TABLE, quality: int 
 
 
 def psnr(a: np.ndarray, b: np.ndarray, peak: float = 255.0) -> float:
-    """Relacao sinal-ruido de pico em dB (infinito se identicas)."""
-    mse = float(np.mean((np.asarray(a, float) - np.asarray(b, float)) ** 2))
-    return float("inf") if mse == 0 else 10.0 * np.log10(peak ** 2 / mse)
+    a = np.asarray(a, dtype=np.float64)
+    b = np.asarray(b, dtype=np.float64)
+    if a.shape != b.shape:
+        raise ValueError("As imagens devem possuir as mesmas dimensões")
+    if a.size == 0:
+        raise ValueError("As imagens não podem estar vazias")
+    if peak <= 0:
+        raise ValueError("O valor de pico deve ser positivo")
+    mse = float(np.mean((a - b) ** 2))
+    if mse == 0:
+        return float("inf")
+    return float(10.0 * np.log10(peak ** 2 / mse))
 
 
 def compression_ratio(q: np.ndarray) -> float:

@@ -14,12 +14,13 @@ import sklearn
 from sklearn.base import BaseEstimator, TransformerMixin, clone
 from sklearn.decomposition import PCA
 from sklearn.feature_selection import VarianceThreshold
+from sklearn.metrics import f1_score, make_scorer
 from sklearn.model_selection import GridSearchCV, StratifiedGroupKFold
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
-from sklearn.metrics import f1_score
+from sklearn.utils.validation import check_array, check_is_fitted
 
 DEFAULT_GRIDS = {
     "knn": {"n_neighbors": [1, 3, 5, 7, 9, 11, 15], "metric": ["euclidean", "manhattan", "cosine"],
@@ -40,7 +41,9 @@ class CorrelationFilter(BaseEstimator, TransformerMixin):
         self.threshold = threshold
 
     def fit(self, X, y=None):
-        X = np.asarray(X, dtype=np.float64)
+        if not 0 <= self.threshold <= 1:
+            raise ValueError("O limiar deve estar entre 0 e 1")
+        X = check_array(X, dtype=np.float64)
         self.n_features_in_ = X.shape[1]
         if X.shape[1] < 2:
             self.support_ = np.arange(X.shape[1])
@@ -55,7 +58,11 @@ class CorrelationFilter(BaseEstimator, TransformerMixin):
         return self
 
     def transform(self, X):
-        return np.asarray(X)[:, self.support_]
+        check_is_fitted(self, ["support_", "n_features_in_"])
+        X = check_array(X, dtype=np.float64)
+        if X.shape[1] != self.n_features_in_:
+            raise ValueError("Quantidade de características incompatível")
+        return X[:, self.support_]
 
 
 def _grid(cfg: dict | None, name: str) -> dict:
@@ -100,11 +107,15 @@ def param_grid(family: str, cfg: dict | None = None, seed: int = 42) -> list[dic
 
 
 def model_kind(estimator) -> str:
-    """'knn', 'svm_linear' ou 'svm_rbf' de um Pipeline ou classificador."""
     clf = estimator.named_steps["clf"] if isinstance(estimator, Pipeline) else estimator
     if isinstance(clf, KNeighborsClassifier):
         return "knn"
-    return "svm_linear" if clf.kernel == "linear" else "svm_rbf"
+    if isinstance(clf, SVC):
+        if clf.kernel == "linear":
+            return "svm_linear"
+        if clf.kernel == "rbf":
+            return "svm_rbf"
+    raise ValueError(f"Classificador não suportado: {clf}")
 
 
 def grid_search(X: np.ndarray, y: np.ndarray, groups: np.ndarray, family: str, seed: int = 42,
@@ -113,19 +124,22 @@ def grid_search(X: np.ndarray, y: np.ndarray, groups: np.ndarray, family: str, s
     """Busca em grade com validacao cruzada estratificada e agrupada, selecao por F1 macro."""
     pipe = pipeline if pipeline is not None else make_pipeline(selection, use_pca, cfg)
     cv = StratifiedGroupKFold(n_splits=n_folds, shuffle=True, random_state=seed)
-    gs = GridSearchCV(pipe, param_grid(family, cfg, seed), scoring="f1_macro", cv=cv,
+    labels = np.unique(y)
+    scorer = make_scorer(f1_score, average="macro", labels=labels, zero_division=0)
+    gs = GridSearchCV(pipe, param_grid(family, cfg, seed), scoring=scorer, cv=cv,
                       n_jobs=n_jobs, refit=True, error_score="raise")
     gs.fit(X, y, groups=groups)
     return gs
 
 
 def select_best(searches: dict[str, GridSearchCV], tol: float = 1e-9) -> tuple[str, GridSearchCV]:
-    """Escolhe a melhor familia pela media da validacao cruzada (D-010, empate -> mais simples)."""
-    def key(item):
-        fam, gs = item
-        return (-round(gs.best_score_ / tol) * tol, SIMPLICITY_RANK[model_kind(gs.best_estimator_)])
-    fam, gs = sorted(searches.items(), key=key)[0]
-    return fam, gs
+    if not searches:
+        raise ValueError("Nenhum modelo disponível")
+    if tol < 0:
+        raise ValueError("Tolerância inválida")
+    best_score = max(gs.best_score_ for gs in searches.values())
+    candidates = [(fam, gs) for fam, gs in searches.items() if best_score - gs.best_score_ <= tol]
+    return min(candidates, key=lambda item: SIMPLICITY_RANK[model_kind(item[1].best_estimator_)])
 
 
 def fit_final(estimator, X: np.ndarray, y: np.ndarray, probability: bool = True, seed: int = 42):
@@ -167,6 +181,7 @@ def nested_cv(X: np.ndarray, y: np.ndarray, groups: np.ndarray, seed: int = 42, 
     os indices de treino da dobra externa). Com fixed_estimator, usa hiperparametros fixos
     (fallback do D-016). Devolve o F1 macro de cada dobra externa e os indices usados.
     """
+    labels = np.unique(y)
     scores, folds, chosen = [], [], []
     for rep in range(repeats):
         sgkf = StratifiedGroupKFold(n_splits=outer, shuffle=True, random_state=seed + rep)
@@ -181,7 +196,7 @@ def nested_cv(X: np.ndarray, y: np.ndarray, groups: np.ndarray, seed: int = 42, 
                 est = best.best_estimator_
                 chosen.append(describe_params(est))
             pred = est.predict(X[te])
-            scores.append(float(f1_score(y[te], pred, average="macro")))
+            scores.append(float(f1_score(y[te], pred, labels=labels, average="macro", zero_division=0)))
             folds.append({"repeat": rep, "fold": k, "train": tr.tolist(), "test": te.tolist()})
     return {"scores": np.array(scores), "folds": folds, "chosen": chosen}
 

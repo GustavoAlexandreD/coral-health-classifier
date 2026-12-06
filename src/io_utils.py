@@ -39,22 +39,26 @@ def _to_rgb_uint8(img: np.ndarray) -> np.ndarray:
 
 
 def decode_image_bytes(buf: bytes) -> np.ndarray:
-    """Decodifica bytes de um arquivo de imagem em RGB uint8 (H, W, 3)."""
+    """Decodifica bytes de uma imagem em RGB uint8."""
+    if not buf:
+        raise IOError("Arquivo de imagem vazio")
     data = np.frombuffer(buf, dtype=np.uint8)
-    img = cv2.imdecode(data, cv2.IMREAD_UNCHANGED)
+    try:
+        img = cv2.imdecode(data, cv2.IMREAD_UNCHANGED)
+    except cv2.error as exc:
+        raise IOError("Falha ao decodificar a imagem") from exc
     if img is None:
-        raise IOError("nao foi possivel decodificar a imagem")
+        raise IOError("Não foi possível decodificar a imagem")
     return _to_rgb_uint8(img)
 
 
 def read_image_uint8(path: str | Path) -> np.ndarray:
-    """Le uma imagem do disco como RGB uint8 (H, W, 3); aceita caminhos com acentos."""
+    """Lê uma imagem do disco como RGB uint8."""
     p = resolve_path(path)
-    data = np.fromfile(str(p), dtype=np.uint8)
-    img = cv2.imdecode(data, cv2.IMREAD_UNCHANGED)
-    if img is None:
-        raise IOError(f"imagem ilegivel ou corrompida: {p}")
-    return _to_rgb_uint8(img)
+    try:
+        return decode_image_bytes(p.read_bytes())
+    except IOError as exc:
+        raise IOError(f"Não foi possível ler a imagem: {p}") from exc
 
 
 def read_image(path: str | Path) -> np.ndarray:
@@ -78,9 +82,13 @@ def write_image(path: str | Path, img: np.ndarray) -> None:
 
 
 def load_yaml(path: str | Path) -> dict[str, Any]:
-    """Le um arquivo YAML."""
-    with open(resolve_path(path), encoding="utf-8") as fh:
-        return yaml.safe_load(fh)
+    """Lê um arquivo YAML de configuração."""
+    p = resolve_path(path)
+    with open(p, encoding="utf-8") as fh:
+        data = yaml.safe_load(fh)
+    if not isinstance(data, dict):
+        raise ValueError(f"Configuração YAML inválida: {p}")
+    return data
 
 
 def load_config(path: str | Path = "configs/pipeline.yaml") -> dict[str, Any]:
