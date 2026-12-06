@@ -4,17 +4,21 @@ from __future__ import annotations
 import numpy as np
 
 
-def glcm(gray_q: np.ndarray, levels: int, distance: int, angle: float,
-         mask: np.ndarray | None = None) -> np.ndarray:
-    """Matriz de co-ocorrencia simetrica e normalizada.
+def glcm(gray_q: np.ndarray, levels: int, distance: int, angle: float, mask: np.ndarray | None = None) -> np.ndarray:
+    """Matriz de coocorrência simétrica e normalizada."""
+    q = np.asarray(gray_q)
+    q = q.astype(np.int64, copy=False)
+    if mask is not None:
+        mask = np.asarray(mask, dtype=bool)
+        if mask.shape != q.shape:
+            raise ValueError("Dimensões da máscara incompatíveis")
 
-    `gray_q` tem inteiros em [0, levels); `angle` em radianos; deslocamento
-    (round(sin a * d), round(cos a * d)). Com mascara, so pares com os dois pixels dentro.
-    """
-    q = np.asarray(gray_q, dtype=np.int64)
     h, w = q.shape
     dr = int(round(np.sin(angle) * distance))
     dc = int(round(np.cos(angle) * distance))
+    if abs(dr) >= h or abs(dc) >= w:
+        return np.zeros((levels, levels), dtype=np.float64)
+
     r0, r1 = max(0, -dr), min(h, h - dr)
     c0, c1 = max(0, -dc), min(w, w - dc)
     a = q[r0:r1, c0:c1]
@@ -22,6 +26,7 @@ def glcm(gray_q: np.ndarray, levels: int, distance: int, angle: float,
     if mask is not None:
         m = mask[r0:r1, c0:c1] & mask[r0 + dr:r1 + dr, c0 + dc:c1 + dc]
         a, b = a[m], b[m]
+
     p = np.bincount((a * levels + b).ravel(), minlength=levels * levels).reshape(levels, levels)
     p = (p + p.T).astype(np.float64)
     s = p.sum()
@@ -30,6 +35,15 @@ def glcm(gray_q: np.ndarray, levels: int, distance: int, angle: float,
 
 def glcm_props(P: np.ndarray) -> dict[str, float]:
     """Contraste, homogeneidade, energia (raiz da ASM) e correlacao de uma GLCM."""
+    P = np.asarray(P, dtype=np.float64)
+    if P.sum() == 0:
+        return {
+            "contrast": 0.0,
+            "homogeneity": 0.0,
+            "energy": 0.0,
+            "correlation": 0.0,
+        }
+    P = P / P.sum()
     n = P.shape[0]
     i, j = np.indices((n, n), dtype=np.float64)
     diff2 = (i - j) ** 2
@@ -76,25 +90,28 @@ def lbp(gray: np.ndarray, P: int, R: float) -> np.ndarray:
         top = (1 - dc) * padded[r_lo, c_lo] + dc * padded[r_lo, c_hi]
         bottom = (1 - dc) * padded[r_hi, c_lo] + dc * padded[r_hi, c_hi]
         bits[p] = ((1 - dr) * top + dr * bottom) - img >= 0
-    changes = (bits[:-1] != bits[1:]).sum(axis=0)
+    changes = (bits != np.roll(bits, -1, axis=0)).sum(axis=0)
     ones = bits.sum(axis=0)
     return np.where(changes <= 2, ones, P + 1).astype(np.float64)
 
 
-def lbp_histogram(lbp_img: np.ndarray, P: int, compact: bool = False,
-                  mask: np.ndarray | None = None) -> np.ndarray:
-    """Histograma normalizado do LBP uniforme (P + 2 bins).
-
-    compact=True aplica D-014: para P = 16, agrupa as contagens de bits 1 em pares
-    ({0,1}, ..., {14,15}) e mantem {16} e o bin nao uniforme (10 bins); P = 8 fica com 10.
-    """
-    vals = np.asarray(lbp_img).astype(np.int64)
+def lbp_histogram(lbp_img: np.ndarray, P: int, compact: bool = False, mask: np.ndarray | None = None) -> np.ndarray:
+    """Histograma normalizado do LBP uniforme."""
+    vals = np.asarray(lbp_img)
+    vals = vals.astype(np.int64)
     if mask is not None:
-        vals = vals[np.asarray(mask, bool)]
+        mask = np.asarray(mask, dtype=bool)
+        if mask.shape != vals.shape:
+            raise ValueError("Dimensões da máscara incompatíveis")
+        vals = vals[mask]
+
     h = np.bincount(vals.ravel(), minlength=P + 2).astype(np.float64)
     s = h.sum()
     h = h / s if s > 0 else h
     if not compact or P + 2 <= 10:
         return h
+
+    if P % 2 != 0:
+        raise ValueError("A compactação exige um número par de vizinhos")
     pairs = h[:P].reshape(-1, 2).sum(axis=1)
     return np.concatenate([pairs, h[P:P + 2]])

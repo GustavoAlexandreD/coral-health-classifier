@@ -54,7 +54,7 @@ def technique_outputs(img_rgb: np.ndarray, size: int = 64) -> dict[str, np.ndarr
         "mediana 3x3": SP.median_filter(wb, 3),
         "V equalizado": np.clip(P.hsv_to_rgb(eq), 0, 1),
         "Sobel |grad|": P.normalize01(mag),
-        "bordas (Otsu)": mag > S.otsu_threshold(mag),
+        "bordas (Otsu)": mag >= S.otsu_threshold(mag),
         "mascara do coral": S.coral_mask(hsv, "V"),
         "LBP P=8 R=1": T.lbp(np.round(gray * 255), 8, 1) / 9.0,
         "log |DCT| 8x8": P.normalize01(np.log1p(np.abs(coefs)).transpose(0, 2, 1, 3).reshape(gray.shape)),
@@ -67,8 +67,8 @@ def plot_technique_grid(images: list[np.ndarray], labels: list[str], techniques:
                         size: int = 64, path=None):
     """Linhas = imagens, colunas = tecnicas."""
     outs = [technique_outputs(im, size) for im in images]
-    fig, axes = plt.subplots(len(images), len(techniques), figsize=(1.25 * len(techniques), 1.35 * len(images)))
-    axes = np.atleast_2d(axes)
+    fig, axes = plt.subplots(len(images), len(techniques),
+                             figsize=(1.25 * len(techniques), 1.35 * len(images)), squeeze=False)
     for r, (o, lab) in enumerate(zip(outs, labels)):
         for c, t in enumerate(techniques):
             ax = axes[r, c]
@@ -83,18 +83,19 @@ def plot_technique_grid(images: list[np.ndarray], labels: list[str], techniques:
     return fig
 
 
-def plot_before_after(images: list[np.ndarray], technique: str, size: int = 64, ncols: int = 10, path=None):
+def plot_before_after(images: list[np.ndarray], technique: str, size: int = 64, ncols: int = 10,
+                      path=None, before: str = "media por area (D-015)"):
     """Galeria de 20 imagens: linha de cima antes (media por area), linha de baixo depois."""
     n = len(images)
     nrows = int(np.ceil(n / ncols))
-    fig, axes = plt.subplots(2 * nrows, ncols, figsize=(1.2 * ncols, 2.5 * nrows))
-    axes = np.atleast_2d(axes)
+    fig, axes = plt.subplots(2 * nrows, ncols, figsize=(1.2 * ncols, 2.5 * nrows), squeeze=False)
     for ax in axes.ravel():
         ax.axis("off")
     for k, im in enumerate(images):
         o = technique_outputs(im, size)
         r, c = 2 * (k // ncols), k % ncols
-        axes[r, c].imshow(o["media por area (D-015)"])
+        before_img = o[before]
+        axes[r, c].imshow(before_img, cmap=None if before_img.ndim == 3 else "gray", vmin=0, vmax=1)
         after = o[technique]
         axes[r + 1, c].imshow(after, cmap=None if after.ndim == 3 else "gray", vmin=0, vmax=1)
     fig.suptitle(f"Antes (linhas impares) e depois (linhas pares): {technique}", fontsize=9)
@@ -103,17 +104,31 @@ def plot_before_after(images: list[np.ndarray], technique: str, size: int = 64, 
 
 
 def plot_mean_dct_spectrum(grays_by_class: dict[str, list[np.ndarray]], path=None):
-    """Espectro DCT medio (log da energia por posicao do bloco 8x8) por classe."""
-    fig, axes = plt.subplots(1, len(grays_by_class), figsize=(3.0 * len(grays_by_class), 2.8))
-    for ax, (cls, grays) in zip(np.atleast_1d(axes), grays_by_class.items()):
-        e = np.mean([(F.dct2_blocks(g * 255 - 128) ** 2).mean(axis=(0, 1)) for g in grays], axis=0)
-        im = ax.imshow(np.log10(e + 1e-9), cmap="Blues")
+    """Espectro DCT médio por classe com escala compartilhada."""
+    if not grays_by_class:
+        raise ValueError("Nenhuma classe fornecida")
+
+    spectra = {}
+    for cls, grays in grays_by_class.items():
+        if len(grays) == 0:
+            raise ValueError(f"Classe sem imagens: {cls}")
+        energy = np.mean([(F.dct2_blocks(g * 255 - 128) ** 2).mean(axis=(0, 1)) for g in grays], axis=0)
+        spectra[cls] = np.log10(energy + 1e-9)
+
+    vmin = min(float(s.min()) for s in spectra.values())
+    vmax = max(float(s.max()) for s in spectra.values())
+
+    fig, axes = plt.subplots(1, len(spectra), figsize=(3.0 * len(spectra), 2.8), squeeze=False)
+    axes = axes.ravel()
+    for ax, (cls, spectrum) in zip(axes, spectra.items()):
+        im = ax.imshow(spectrum, cmap="Blues", vmin=vmin, vmax=vmax)
         ax.grid(False)
-        ax.set_title(f"{CLASS_NAMES_PT.get(cls, cls)} (n={len(grays)})")
+        ax.set_title(f"{CLASS_NAMES_PT.get(cls, cls)} (n={len(grays_by_class[cls])})")
         ax.set_xticks([])
         ax.set_yticks([])
-        fig.colorbar(im, ax=ax, fraction=0.046, label="log10 energia")
-    fig.suptitle("Espectro DCT 8x8 medio por classe (canto superior esquerdo = DC)")
+
+    fig.colorbar(im, ax=axes.tolist(), fraction=0.046, label="log10 energia")
+    fig.suptitle("Espectro DCT 8x8 médio por classe (canto superior esquerdo = DC)")
     _save(fig, path)
     return fig
 

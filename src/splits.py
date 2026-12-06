@@ -77,14 +77,35 @@ def choose_tau(dist: np.ndarray, tau: int = 8, max_group_frac: float = 0.03) -> 
 def make_splits(y: np.ndarray, groups: np.ndarray, seed: int = 42, n_splits: int = 20,
                 train_folds=range(0, 14), val_folds=range(14, 17), test_folds=range(17, 20)) -> np.ndarray:
     """Atribui 'train', 'val' ou 'test' a cada amostra em um passo de StratifiedGroupKFold."""
+    y = np.asarray(y)
+    groups = np.asarray(groups)
+    if y.ndim != 1 or groups.ndim != 1:
+        raise ValueError("y e groups devem ser unidimensionais")
+    if len(y) != len(groups) or len(y) == 0:
+        raise ValueError("Rótulos e grupos incompatíveis")
+    if not 2 <= n_splits <= len(np.unique(groups)):
+        raise ValueError("Quantidade de dobras inválida")
+
+    train_folds = list(train_folds)
+    val_folds = list(val_folds)
+    test_folds = list(test_folds)
+    all_folds = train_folds + val_folds + test_folds
+    if sorted(all_folds) != list(range(n_splits)):
+        raise ValueError("Cada dobra deve pertencer a exatamente um conjunto")
+    if not all((train_folds, val_folds, test_folds)):
+        raise ValueError("Os três conjuntos devem possuir dobras")
+
     sgkf = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=seed)
     fold = np.full(len(y), -1)
     for k, (_, test_idx) in enumerate(sgkf.split(np.zeros(len(y)), y, groups)):
         fold[test_idx] = k
-    out = np.empty(len(y), dtype=object)
-    out[np.isin(fold, list(train_folds))] = "train"
-    out[np.isin(fold, list(val_folds))] = "val"
-    out[np.isin(fold, list(test_folds))] = "test"
+
+    out = np.full(len(y), None, dtype=object)
+    out[np.isin(fold, train_folds)] = "train"
+    out[np.isin(fold, val_folds)] = "val"
+    out[np.isin(fold, test_folds)] = "test"
+    if any(s is None for s in out):
+        raise RuntimeError("Existem amostras sem conjunto")
     return out
 
 
@@ -94,19 +115,29 @@ def cv_splitter(n_splits: int = 5, seed: int = 42) -> StratifiedGroupKFold:
 
 
 def leakage_report(dist: np.ndarray, split: np.ndarray, groups: np.ndarray, bits: int = 10) -> dict:
-    """Relatorio de vazamento (secao 5.3): menores distancias teste/val ao treino e grupos."""
+    """Relatório de vazamento: menores distâncias teste/val ao treino, estatísticas dos grupos e grupos compartilhados."""
     split = np.asarray(split)
+    groups = np.asarray(groups)
     tr = np.flatnonzero(split == "train")
     out = {}
+
+    # Distâncias mínimas entre validação/teste e treinamento
     for name in ("test", "val"):
         idx = np.flatnonzero(split == name)
         mind = dist[np.ix_(idx, tr)].min(axis=1) if len(idx) and len(tr) else np.array([])
         out[f"{name}_min_dist_to_train"] = mind.tolist()
         out[f"{name}_frac_within_{bits}_bits"] = float((mind <= bits).mean()) if mind.size else 0.0
-    sizes = np.bincount(groups)
+
+    # Estatísticas dos grupos existentes
+    unique_groups, sizes = np.unique(groups, return_counts=True)
     out["group_sizes_hist"] = {int(k): int(v) for k, v in zip(*np.unique(sizes, return_counts=True))}
     out["n_groups"] = int(len(sizes))
-    out["largest_group"] = int(sizes.max())
+    out["largest_group"] = int(sizes.max()) if sizes.size else 0
+
+    # Verificação de grupos presentes em diferentes conjuntos
+    shared_groups = [g for g in unique_groups if len(np.unique(split[groups == g])) > 1]
+    out["n_shared_groups"] = len(shared_groups)
+    out["has_group_leakage"] = bool(shared_groups)
     return out
 
 
