@@ -251,4 +251,6 @@ aponte para `app/app.py`; o modelo `experiments/final_model.joblib` e versionado
 
 ## Equipe e contribuicoes
 
-<!-- Preencher: nomes e o que cada integrante fez. -->
+- Gustavo Alexandre Gondim Sabóia Dias 
+- Prudêncio Vinícius Fernandes da Silva
+- Lener Queiroz Dantas
