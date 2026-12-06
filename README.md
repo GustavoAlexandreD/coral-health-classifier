@@ -75,7 +75,7 @@ As tecnicas principais estao em NumPy, sem chamar funcoes prontas de processamen
 ## Arquitetura
 
 O projeto separa a **biblioteca** (`src/`, funcoes puras sem efeito colateral) dos **pontos de entrada**
-(`data/`, `scripts/`), que a chamam, e dos **artefatos** (`experiments/`, `paper/`), que guardam o que foi gerado.
+(`data/`, `scripts/`), que a chamam, e dos **artefatos** (`experiments/`), que guardam o que foi gerado.
 Notebooks, testes e dashboard so consomem `src/`. Toda a configuracao fica em `configs/pipeline.yaml`.
 
 ```
@@ -91,7 +91,6 @@ build_manifest    -->   compute_compression   -->     frequency              -->
                         oof_by_source                 evaluation              -->  experiments/results,
                                                                                    figures,
                                                                                    final_model.joblib
-                        make_paper_figures    ------------------------------>  paper/figures
                         build_notebooks       ------------------------------>  notebooks/
 
 consumidores de src/ e dos artefatos:  notebooks/  tests/  app/ (Streamlit)  tools/check_imports.py
@@ -119,8 +118,6 @@ coral-health-classifier/
 │   └── figures/    matrizes de confusao, galerias de erro, sensibilidade, ablacao
 ├── tests/          test_*.py, conftest.py
 ├── app/            app.py, requirements.txt
-├── paper/          main.tex, refs.bib, figures/
-├── slides/         slides.tex
 ├── tools/          check_imports.py
 ├── .github/        workflows/ci.yml
 ├── requirements.txt
@@ -137,8 +134,6 @@ coral-health-classifier/
 | `experiments/` | Tudo que o pipeline produz: divisao (`splits.json`), relatorio de vazamento, estatisticas de compressao, modelo final (`final_model.joblib`) e as subpastas `eda/`, `results/` e `figures/`. O cache de caracteristicas (`cache/`) e regenerado localmente. |
 | `tests/` | Testes de unidade, equivalencia com OpenCV/SciPy/scikit-image, ausencia de vazamento entre treino e teste, smoke do pipeline, cache, reprodutibilidade e regras de importacao. |
 | `app/` | Dashboard Streamlit (bonus) que mostra cada etapa do pipeline e a predicao para uma imagem enviada. Tem seu proprio `requirements.txt`. |
-| `paper/` | Artigo no modelo SBC (`main.tex`, `refs.bib`) e as figuras copiadas por `make_paper_figures.py`. |
-| `slides/` | Apresentacao em Beamer, reaproveitando as figuras de `paper/figures`. |
 | `tools/` | Utilitarios de desenvolvimento. `check_imports.py` verifica por AST que OpenCV, scikit-learn, scipy e scikit-image so aparecem onde permitido. |
 | `.github/` | Workflow de CI que roda testes e a verificacao de importacoes a cada push. |
 

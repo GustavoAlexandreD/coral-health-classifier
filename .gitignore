@@ -14,15 +14,6 @@ __pycache__/
 .pytest_cache/
 .ipynb_checkpoints/
 
-# LaTeX
-paper/*.aux
-paper/*.log
-paper/*.out
-paper/*.bbl
-paper/*.blg
-slides/*.aux
-slides/*.log
-slides/*.nav
-slides/*.out
-slides/*.snm
-slides/*.toc
+# artigo e slides: somente locais
+paper/
+slides/
