@@ -499,6 +499,8 @@
   },
   "n_groups": 623,
   "largest_group": 15,
+  "n_shared_groups": 0,
+  "has_group_leakage": false,
   "tau": 12,
   "tau_default": 12,
   "n_images": 1594,

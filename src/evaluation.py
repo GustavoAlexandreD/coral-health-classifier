@@ -206,31 +206,144 @@ def plot_k_curve(cv_results: pd.DataFrame, path=None, val_curve: pd.DataFrame | 
     return fig
 
 
-def plot_c_gamma_heatmap(cv_results: pd.DataFrame, path=None, title: str = ""):
-    """Mapa de calor C x gamma (SVM RBF), melhor class_weight em cada celula."""
-    # o repr do SVC RBF omite kernel='rbf' (valor padrao): RBF = tudo que nao e linear
-    mask = cv_results["param_clf"].map(lambda clf: isinstance(clf, SVC) and clf.kernel == "rbf")
-    sub = cv_results[mask].copy()
+def plot_c_gamma_heatmap(
+    cv_results: pd.DataFrame,
+    path=None,
+    title: str = ""
+):
+    """Mapa de calor C x gamma (SVM RBF)."""
+
+    required = {
+        "param_clf__gamma",
+        "param_clf__C",
+        "mean_test_score"
+    }
+
+    # Verifica se as colunas necessárias existem
+    missing = required - set(cv_results.columns)
+
+    if missing:
+        print(f"[AVISO] Heatmap SVM: colunas ausentes: {missing}")
+        return None
+
+    # Seleciona apenas as configurações com gamma
+    sub = cv_results[
+        cv_results["param_clf__gamma"].notna()
+    ].copy()
+
+    # Converte os hiperparâmetros
     sub["gamma"] = sub["param_clf__gamma"].astype(str)
-    sub["C"] = sub["param_clf__C"].astype(float)
-    tab = sub.groupby(["gamma", "C"])["mean_test_score"].max().unstack("C")
-    order = [g for g in ["scale", "0.001", "0.01", "0.1"] if g in tab.index]
+
+    sub["C"] = pd.to_numeric(
+        sub["param_clf__C"],
+        errors="coerce"
+    )
+
+    sub["mean_test_score"] = pd.to_numeric(
+        sub["mean_test_score"],
+        errors="coerce"
+    )
+
+    # Remove resultados inválidos
+    sub = sub.dropna(
+        subset=["C", "mean_test_score"]
+    )
+
+    sub = sub[
+        np.isfinite(sub["C"]) &
+        np.isfinite(sub["mean_test_score"])
+    ]
+
+    if sub.empty:
+        print("[AVISO] Heatmap SVM: nenhum resultado RBF válido.")
+        return None
+
+    # Melhor resultado para cada combinação C x gamma
+    tab = (
+        sub.groupby(["gamma", "C"])["mean_test_score"]
+        .max()
+        .unstack("C")
+    )
+
+    # Ordenação dinâmica dos valores de gamma
+    def gamma_order(g):
+        if g == "scale":
+            return (0, 0)
+
+        if g == "auto":
+            return (1, 0)
+
+        try:
+            return (2, float(g))
+        except ValueError:
+            return (3, g)
+
+    order = sorted(tab.index, key=gamma_order)
+
     tab = tab.loc[order]
+    tab = tab.sort_index(axis=1)
+
+    values = tab.to_numpy(dtype=float)
+
+    # Evita operações sobre arrays vazios
+    if values.size == 0 or not np.isfinite(values).any():
+        print("[AVISO] Heatmap SVM: tabela vazia ou inválida.")
+        return None
+
+    vmin = np.nanmin(values)
+    vmax = np.nanmax(values)
+
     fig, ax = plt.subplots(figsize=(4.2, 3.0))
-    im = ax.imshow(tab.values, cmap="Blues", vmin=np.nanmin(tab.values), vmax=np.nanmax(tab.values))
+
+    im = ax.imshow(
+        values,
+        cmap="Blues",
+        vmin=vmin,
+        vmax=vmax,
+        aspect="auto"
+    )
+
     ax.grid(False)
-    ax.set_xticks(range(tab.shape[1]), [f"{c:g}" for c in tab.columns])
-    ax.set_yticks(range(tab.shape[0]), tab.index)
+
+    ax.set_xticks(
+        range(tab.shape[1]),
+        [f"{c:g}" for c in tab.columns]
+    )
+
+    ax.set_yticks(
+        range(tab.shape[0]),
+        tab.index
+    )
+
     ax.set_xlabel("C")
     ax.set_ylabel("gamma")
-    vmid = (np.nanmin(tab.values) + np.nanmax(tab.values)) / 2
+
+    vmid = (vmin + vmax) / 2
+
     for i in range(tab.shape[0]):
         for j in range(tab.shape[1]):
-            v = tab.values[i, j]
-            ax.text(j, i, f"{v:.3f}", ha="center", va="center", fontsize=8, color="white" if v > vmid else TEXT)
+
+            v = values[i, j]
+
+            if not np.isfinite(v):
+                continue
+
+            ax.text(
+                j,
+                i,
+                f"{v:.3f}",
+                ha="center",
+                va="center",
+                fontsize=8,
+                color="white" if v > vmid else TEXT
+            )
+
     fig.colorbar(im, ax=ax, label="F1 macro (VC)")
+
     ax.set_title(title or "SVM RBF: C x gamma")
+
     _save(fig, path)
+
     return fig
 
 
