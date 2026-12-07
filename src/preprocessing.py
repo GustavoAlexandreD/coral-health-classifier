@@ -49,6 +49,30 @@ def _square_vertices(black: np.ndarray) -> np.ndarray | None:
                      (np.where(content[yb])[0].mean(), yb), (xl, np.where(content[:, xl])[0].mean())],
                     dtype=np.float64)
 
+def _rotation_border_score(black: np.ndarray, angle: float) -> float:
+    """Compara as bordas pretas com um padrão de rotação."""
+
+    h, w = black.shape
+    y, x = np.indices((h, w), dtype=np.float64)
+
+    x -= (w - 1) / 2.0
+    y -= (h - 1) / 2.0
+
+    theta = np.radians(angle)
+
+    xr = np.cos(theta) * x + np.sin(theta) * y
+    yr = -np.sin(theta) * x + np.cos(theta) * y
+
+    half = min(h, w) / 2.0
+    expected = ((np.abs(xr) > half) | (np.abs(yr) > half))
+    union = np.count_nonzero(black | expected)
+
+    if union == 0:
+        return 0.0
+    intersection = np.count_nonzero(black & expected)
+
+    return float(intersection / union)
+
 
 def estimate_rotation(img: np.ndarray, black_thr: float = 0.02) -> tuple[float, float, tuple | None]:
     """Estima a rotacao de um quadrado de conteudo com cantos pretos (aumento por rotacao, D-018).
@@ -71,18 +95,33 @@ def estimate_rotation(img: np.ndarray, black_thr: float = 0.02) -> tuple[float, 
     if v is not None:
         edges = np.roll(v, -1, axis=0) - v
         lens = np.hypot(edges[:, 0], edges[:, 1])
-        d1, d2 = np.hypot(*(v[2] - v[0])), np.hypot(*(v[3] - v[1]))
-        if lens.min() > 0.25 * s and lens.max() / lens.min() < 1.1 and max(d1, d2) / min(d1, d2) < 1.1:
-            phi = float(np.degrees(np.arctan2(edges[0, 1], edges[0, 0])))  # (0, 90)
-            ang = phi if phi <= 45.0 else phi - 90.0
-            if abs(ang) >= 0.5:
-                return ang, float(lens.mean() / s), (float(v[:, 0].mean()), float(v[:, 1].mean()))
+
+        d1 = np.hypot(*(v[2] - v[0]))
+        d2 = np.hypot(*(v[3] - v[1]))
+
+        if lens.min() > 0.25 * s and min(d1, d2) > 1e-12:
+            # Cosseno dos ângulos entre arestas consecutivas
+            next_edges = np.roll(edges, -1, axis=0)
+            cos_angles = np.abs(np.sum(edges * next_edges, axis=1) / (lens * np.roll(lens, -1)))
+
+            valid_square = (lens.max() / lens.min() < 1.1 and max(d1, d2) / min(d1, d2) < 1.1 and cos_angles.max() < 0.15)
+
+            if valid_square:
+                phi = float(np.degrees(np.arctan2(edges[0, 1], edges[0, 0])))
+                ang = (phi + 45.0) % 90.0 - 45.0
+
+                if abs(ang) >= 0.5:
+                    return (ang, float(lens.mean() / s), (float(v[:, 0].mean()), float(v[:, 1].mean())))
     left, right = _edge_runs(black)
     f = float(np.minimum(left + right, s).sum()) / (s * s)
     if f <= 0.005:
         return 0.0, 1.0, None
     p = s * (1.0 - np.sqrt(1.0 - 2.0 * min(f, 0.5))) / 2.0
     theta = np.arctan2(p, s - p)
+    angle = float(np.degrees(theta))
+    score = max(_rotation_border_score(black, angle), _rotation_border_score(black, -angle))
+    if score < 0.65:
+        return 0.0, 1.0, None
     return float(np.degrees(theta)), float(1.0 / (np.cos(theta) + np.sin(theta))), None
 
 
@@ -240,11 +279,22 @@ def resize_image(img: np.ndarray, size: tuple[int, int]) -> np.ndarray:
     return _apply_separable(img, _w(h, size[0]), _w(w, size[1]))
 
 
-def gray_world(img: np.ndarray) -> np.ndarray:
-    """Balanco de branco Gray World: escala cada canal por media_global / media_canal."""
+def gray_world(img: np.ndarray, alpha: float = 1.0) -> np.ndarray:
+    """Balanço de branco Gray World com intensidade ajustável."""
+
+    if not 0.0 <= alpha <= 1.0:
+        raise ValueError("alpha deve estar entre 0 e 1.")
+
+    img = np.asarray(img, dtype=np.float64)
+
+    if alpha == 0.0:
+        return img.copy()
+
     means = img.reshape(-1, 3).mean(axis=0)
     gain = np.where(means > 1e-12, means.mean() / np.maximum(means, 1e-12), 1.0)
-    return np.clip(img * gain, 0.0, 1.0)
+    corrected = np.clip(img * gain, 0.0, 1.0)
+
+    return np.clip((1.0 - alpha) * img + alpha * corrected, 0.0, 1.0)
 
 
 def red_compensation(img: np.ndarray, alpha: float = 1.0) -> np.ndarray:

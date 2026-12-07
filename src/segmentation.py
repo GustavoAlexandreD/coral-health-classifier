@@ -6,25 +6,37 @@ from numpy.lib.stride_tricks import sliding_window_view
 
 
 def otsu_threshold(channel: np.ndarray, bins: int = 256) -> float:
-    """Limiar de Otsu: maximiza a variancia entre classes no histograma [min, max].
+    """Calcula o limiar de Otsu."""
 
-    Devolve o centro do bin escolhido; canal constante devolve o proprio valor.
-    """
     x = np.asarray(channel, dtype=np.float64).ravel()
+
+    if x.size == 0:
+        raise ValueError("Canal vazio.")
+
+    if not np.isfinite(x).all():
+        raise ValueError("Canal contém valores não finitos.")
+
+    if bins < 2:
+        raise ValueError("São necessários pelo menos dois bins.")
+
     lo, hi = x.min(), x.max()
+
     if hi - lo < 1e-12:
         return float(lo)
-    idx = np.clip(np.floor((x - lo) / (hi - lo) * bins).astype(np.int64), 0, bins - 1)
-    counts = np.bincount(idx, minlength=bins).astype(np.float64)
-    edges = lo + (hi - lo) * np.arange(bins + 1) / bins
+
+    counts, edges = np.histogram(x, bins=bins, range=(lo, hi))
     centers = (edges[:-1] + edges[1:]) / 2.0
+
     w1 = np.cumsum(counts)
     w2 = np.cumsum(counts[::-1])[::-1]
+
     with np.errstate(divide="ignore", invalid="ignore"):
         m1 = np.cumsum(counts * centers) / w1
         m2 = (np.cumsum((counts * centers)[::-1]) / w2[::-1])[::-1]
-    between = w1[:-1] * w2[1:] * (m1[:-1] - m2[1:]) ** 2
-    return float(edges[int(np.nanargmax(between)) + 1])
+
+    between = (w1[:-1] * w2[1:] * (m1[:-1] - m2[1:]) ** 2)
+
+    return float(edges[np.nanargmax(between) + 1])
 
 
 def disk(radius: int) -> np.ndarray:
@@ -64,27 +76,55 @@ def open_close(mask: np.ndarray, se: np.ndarray) -> np.ndarray:
     return erode(dilate(opened, se), se)
 
 
-def coral_mask(hsv: np.ndarray, channel: str = "V", se_size: int = 5,
-               min_cover: float = 0.05, max_cover: float = 0.95,
-               return_info: bool = False):
+def coral_mask(hsv: np.ndarray, channel: str = "V", se_size: int = 5, min_cover: float = 0.05, 
+               max_cover: float = 0.95, return_info: bool = False, min_center_cover: float = 0.5):
     """Mascara do coral: Otsu no canal V ou S, lado que domina o centro, abertura e fechamento.
+    
+        As imagens do dataset sao recortes centrados no coral; por isso o lado do limiar
+        que cobre a maior parte do quadrado central e tomado como coral. Se a mascara
+        cobrir menos de `min_cover` ou mais de `max_cover`, usa a imagem inteira (fallback).
+        """
 
-    As imagens do dataset sao recortes centrados no coral; por isso o lado do limiar
-    que cobre a maior parte do quadrado central e tomado como coral. Se a mascara
-    cobrir menos de `min_cover` ou mais de `max_cover`, usa a imagem inteira (fallback).
-    """
     hsv = np.asarray(hsv)
+
+    if hsv.ndim != 3 or hsv.shape[2] != 3 or hsv.size == 0:
+        raise ValueError("Imagem HSV inválida.")
+
     channel = channel.upper()
+
+    if channel not in ("V", "S"):
+        raise ValueError("O canal deve ser V ou S.")
+
+    if se_size < 1 or se_size % 2 == 0:
+        raise ValueError("se_size deve ser positivo e ímpar.")
+
+    if not 0 <= min_cover < max_cover <= 1:
+        raise ValueError("Limites de cobertura inválidos.")
+
+    if not 0 <= min_center_cover <= 1:
+        raise ValueError("Cobertura central inválida.")
+
     ch = hsv[..., 2] if channel == "V" else hsv[..., 1]
 
-    fg = ch >= otsu_threshold(ch)
+    threshold = otsu_threshold(ch)
+    fg = ch >= threshold
     h, w = fg.shape
-    center = fg[h // 4: h - h // 4, w // 4: w - w // 4]
-    if center.mean() < 0.5:
+
+    center_slice = (slice(h // 4, h - h // 4), slice(w // 4, w - w // 4))
+
+    # Seleciona a classe predominante no centro
+    if fg[center_slice].mean() < 0.5:
         fg = ~fg
+
+    # Abertura e fechamento
     m = open_close(fg, disk(se_size // 2))
+
+    # Avaliação da máscara
     cover = float(m.mean())
-    fallback = cover < min_cover or cover > max_cover
+    center_cover = float(m[center_slice].mean())
+    fallback = (cover < min_cover or cover > max_cover or center_cover < min_center_cover)
+
     if fallback:
         m = np.ones_like(m, dtype=bool)
+
     return (m, fallback, cover) if return_info else m

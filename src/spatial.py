@@ -43,23 +43,45 @@ def gaussian_kernel(size: int, sigma: float) -> np.ndarray:
 
 
 def gaussian_filter(img: np.ndarray, size: int = 5, sigma: float = 1.0) -> np.ndarray:
-    """Suavizacao gaussiana por convolucao manual (borda reflect)."""
-    return convolve2d(img, gaussian_kernel(size, sigma), padding="reflect")
+    """Suavização gaussiana por convoluções separáveis."""
+
+    if size < 1 or size % 2 == 0:
+        raise ValueError("size deve ser positivo e ímpar.")
+
+    if not np.isfinite(sigma) or sigma <= 0:
+        raise ValueError("sigma deve ser positivo e finito.")
+
+    x = np.arange(size, dtype=np.float64) - size // 2
+
+    g = np.exp(-0.5 * (x / sigma) ** 2)
+    g /= g.sum()
+
+    # Convolução horizontal
+    result = convolve2d(img, g.reshape(1, -1), padding="reflect")
+
+    # Convolução vertical
+    return convolve2d(result, g.reshape(-1, 1), padding="reflect")
 
 
 def median_filter(img: np.ndarray, size: int = 3) -> np.ndarray:
     """Filtro da mediana com borda replicada."""
+
+    if size < 1 or size % 2 == 0:
+        raise ValueError("size deve ser positivo e ímpar.")
     arr = np.asarray(img)
-    if size <= 0 or size % 2 == 0:
-        raise ValueError("O tamanho deve ser positivo e ímpar")
+
     if arr.ndim not in (2, 3) or arr.size == 0:
-        raise ValueError("Imagem inválida")
+        raise ValueError("Imagem inválida.")
     if arr.ndim == 3:
         return np.stack([median_filter(arr[..., c], size) for c in range(arr.shape[2])], axis=-1)
     r = size // 2
+
     padded = np.pad(arr, r, mode="edge")
-    med = np.median(sliding_window_view(padded, (size, size)), axis=(-2, -1))
-    return med.astype(arr.dtype, copy=False)
+
+    windows = sliding_window_view(padded, (size, size))
+    med = np.median(windows, axis=(-2, -1))
+
+    return med.astype(arr.dtype)
 
 
 SOBEL_X = np.array([[-1.0, 0.0, 1.0], [-2.0, 0.0, 2.0], [-1.0, 0.0, 1.0]])

@@ -117,8 +117,16 @@ def psnr(a: np.ndarray, b: np.ndarray, peak: float = 255.0) -> float:
 
 
 def compression_ratio(q: np.ndarray) -> float:
-    """Proxy de compressao: total de coeficientes / max(nao nulos, 1)."""
-    return q.size / max(int(np.count_nonzero(q)), 1)
+    """Estima a compressibilidade pela esparsidade dos coeficientes.
+
+    Não representa uma taxa real de compressão em bytes.
+    """
+    q = np.asarray(q)
+
+    if q.size == 0:
+        raise ValueError("Array de coeficientes vazio.")
+
+    return float(q.size / max(int(np.count_nonzero(q)), 1))
 
 
 def huffman_code_lengths(freqs: dict) -> dict:
@@ -157,14 +165,29 @@ def huffman_bits(q: np.ndarray) -> int:
 
 
 def compression_ratio_huffman(q: np.ndarray, n_pixels: int) -> float:
-    """Razao (8 * n_pixels) / huffman_bits."""
-    return 8.0 * n_pixels / max(huffman_bits(q), 1)
+    """Taxa estimada de compressão por Huffman.
+
+    Considera somente os bits dos símbolos codificados,
+    sem tabelas, cabeçalhos ou metadados.
+    """
+    if n_pixels <= 0:
+        raise ValueError("n_pixels deve ser positivo.")
+
+    bits = huffman_bits(q)
+
+    if bits <= 0:
+        raise ValueError("Não existem coeficientes codificados.")
+
+    return float(8.0 * n_pixels / bits)
 
 
 def huffman_bpp(q: np.ndarray, n_pixels: int) -> float:
-    """Bits por pixel da codificacao de Huffman (descritor de compressibilidade)."""
-    return huffman_bits(q) / n_pixels
+    """Quantidade estimada de bits codificados por pixel."""
 
+    if n_pixels <= 0:
+        raise ValueError("n_pixels deve ser positivo.")
+
+    return float(huffman_bits(q) / n_pixels)
 
 def compression_stats(gray: np.ndarray, qualities=(10, 50, 90)) -> dict:
     """PSNR, razao de compressao e razao por Huffman para cada qualidade.
@@ -198,15 +221,23 @@ def zigzag_energy(coefs: np.ndarray, block_mask: np.ndarray | None = None) -> np
 
 
 def band_energy(coefs: np.ndarray, block_mask: np.ndarray | None = None) -> np.ndarray:
-    """Fracao da energia AC total nas bandas baixa, media e alta (somam 1).
+    """Frações da energia AC nas bandas baixa, média e alta.
 
-    Sem energia AC (imagem constante) devolve (1, 0, 0): todo o conteudo e de baixa frequencia.
+    Utiliza a divisão de bandas definida para blocos 8x8.
     """
+    coefs = np.asarray(coefs, dtype=np.float64)
+
+    if coefs.ndim != 4 or coefs.shape[-2:] != (8, 8):
+        raise ValueError("band_energy requer coeficientes em blocos 8x8.")
+    if coefs.size == 0:
+        raise ValueError("Não existem blocos DCT.")
+
     e = zigzag_energy(coefs, block_mask)
-    ac = e[1:].sum()
+    ac = float(e[1:].sum())
+
     if ac <= 1e-12:
         return np.array([1.0, 0.0, 0.0])
-    return np.array([e[s].sum() / ac for s in BAND_SLICES.values()])
+    return np.array([e[s].sum() / ac for s in BAND_SLICES.values()], dtype=np.float64)
 
 
 def phash_bits(gray: np.ndarray) -> np.ndarray:

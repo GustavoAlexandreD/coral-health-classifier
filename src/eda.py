@@ -17,6 +17,7 @@ import pandas as pd  # noqa: E402
 
 from .evaluation import CLASS_NAMES_PT, SERIES, TEXT2, _save  # noqa: E402
 from .preprocessing import rgb_to_hsv  # noqa: E402
+from .descriptors import percentiles, bleaching_ratio
 
 CLASSES = ["healthy", "bleached", "dead"]
 SOURCES = ["BU", "BHD", "EILAT"]
@@ -86,6 +87,27 @@ def crosstab_class_source(manifest: pd.DataFrame) -> pd.DataFrame:
     return pd.crosstab(manifest["label"], manifest["source_dataset"], margins=True)
 
 
+def group_distribution_table(manifest: pd.DataFrame, group_col: str = "group_id") -> pd.DataFrame:
+    """Compara a quantidade de imagens e grupos por classe e fonte."""
+
+    required = {"label", "source_dataset", group_col}
+
+    if not required.issubset(manifest.columns):
+        missing = required - set(manifest.columns)
+        raise ValueError(f"Colunas ausentes: {missing}")
+
+    if manifest[group_col].isna().any():
+        raise ValueError("Existem imagens sem grupo de similaridade.")
+
+    table = (manifest.groupby(["label", "source_dataset"]).agg(n_images=(group_col, "size"), 
+                                                               n_groups=(group_col, "nunique")).reset_index())
+
+    table["images_per_group"] = (table["n_images"] / table["n_groups"])
+    table["group_image_ratio"] = (table["n_groups"] / table["n_images"])
+
+    return table
+
+
 def crosstab_resolution(manifest: pd.DataFrame, bins=(0, 64, 96, 128, 160, 192, 256, np.inf)) -> pd.DataFrame:
     """Tabela cruzada classe x fonte x faixa do lado do quadrado."""
     df = add_side(manifest)
@@ -111,21 +133,46 @@ def plot_examples(images_by_class: dict[str, list[np.ndarray]], path=None, title
     return fig
 
 
-def plot_by_class_hist(manifest: pd.DataFrame, column: str, xlabel: str, path=None, bins: int = 30):
-    """Histogramas sobrepostos de uma coluna por classe, utilizando os mesmos intervalos."""
+def plot_by_class_hist(manifest: pd.DataFrame, column: str, xlabel: str, path=None, bins: int = 30, 
+                       source: str | None = None, normalize: bool = True):
+    """Histogramas comparáveis por classe, com filtro opcional por fonte."""
+
+    df = manifest.copy()
+
+    if source is not None:
+        df = df[df["source_dataset"] == source]
+
+    df = df[np.isfinite(df[column])]
+
+    if df.empty:
+        raise ValueError("Não existem dados válidos para o histograma.")
+
+    edges = np.histogram_bin_edges(df[column], bins=bins)
+
     fig, ax = plt.subplots(figsize=(4.6, 3.0))
 
-    # ALTERAÇÃO 2.3: intervalos compartilhados
-    edges = np.histogram_bin_edges(manifest[column].dropna(), bins=bins)
-
     for i, cls in enumerate(CLASSES):
-        vals = manifest.loc[manifest["label"] == cls, column].dropna()
-        ax.hist(vals, bins=edges, histtype="step", linewidth=2, color=SERIES[i], label=CLASS_NAMES_PT[cls])
+        vals = df.loc[df["label"] == cls, column].to_numpy()
+
+        if vals.size == 0:
+            continue
+
+        weights = (np.full(vals.size, 1.0 / vals.size) if normalize else None)
+
+        ax.hist(vals, bins=edges, weights=weights, histtype="step", linewidth=2, color=SERIES[i], 
+                label=f"{CLASS_NAMES_PT[cls]} (n={len(vals)})"
+    )
 
     ax.set_xlabel(xlabel)
-    ax.set_ylabel("imagens")
+    ax.set_ylabel("Frequência relativa" if normalize else "Imagens")
+
+    if source is not None:
+        ax.set_title(f"Fonte: {source}")
+
     ax.legend()
+
     _save(fig, path)
+
     return fig
 
 
@@ -246,50 +293,84 @@ def color_signature(rgb: np.ndarray) -> np.ndarray:
     return v / v.sum()
 
 
-def residual_leak_audit(signatures: np.ndarray, split: np.ndarray, groups: np.ndarray) -> dict:
-    """Auditoria de vazamento utilizando a distância L1 entre assinaturas de cor."""
+def residual_leak_audit(signatures: np.ndarray, split: np.ndarray, groups: np.ndarray, batch_size: int = 64) -> dict:
+    """Auditoria de vazamento residual com processamento em lotes."""
+
+    signatures = np.asarray(signatures, dtype=np.float32)
     split = np.asarray(split)
     groups = np.asarray(groups)
 
-    tr = np.flatnonzero(split == "train")
-    ev = np.flatnonzero(split != "train")
+    if not (len(signatures) == len(split) == len(groups)):
+        raise ValueError("Entradas com dimensões incompatíveis.")
 
-    # ALTERAÇÃO 2.1: redução do consumo de memória
-    nn = np.empty(len(ev), dtype=np.int64)
-    nd = np.empty(len(ev), dtype=np.float64)
+    if batch_size <= 0:
+        raise ValueError("batch_size deve ser positivo.")
+
+    tr = np.flatnonzero(split == "train")
+    ev = np.flatnonzero(np.isin(split, ["val", "test"]))
+
+    if tr.size == 0 or ev.size == 0:
+        raise ValueError("Conjuntos de treino ou avaliação vazios.")
+
     train_signatures = signatures[tr]
 
-    for i, idx in enumerate(ev):
-        distances = np.abs(train_signatures - signatures[idx]).sum(axis=1)
-        nearest = distances.argmin()
-        nn[i] = tr[nearest]
-        nd[i] = distances[nearest]
+    nn = np.empty(len(ev), dtype=np.int64)
+    nd = np.empty(len(ev), dtype=np.float64)
 
-    # Distâncias entre imagens do mesmo grupo
+    # Processamento das distâncias em lotes
+    for start in range(0, len(ev), batch_size):
+        end = min(start + batch_size, len(ev))
+
+        batch = signatures[ev[start:end]]
+
+        d = np.abs(
+            batch[:, None, :] -
+            train_signatures[None, :, :]
+        ).sum(axis=-1)
+
+        nearest = d.argmin(axis=1)
+
+        nn[start:end] = tr[nearest]
+        nd[start:end] = d.min(axis=1)
+
+    # Distâncias internas dos grupos de treinamento
     within = []
-    for k in np.unique(groups):
-        idx = np.flatnonzero(groups == k)
-        if len(idx) > 1:
-            within.append(float(np.abs(signatures[idx[0]] - signatures[idx[1]]).sum()))
 
-    # ALTERAÇÃO 2.2: tratamento de grupos vazios
+    for k in np.unique(groups[tr]):
+        idx = tr[groups[tr] == k]
+
+        if len(idx) < 2:
+            continue
+
+        distances = []
+
+        for i in range(len(idx) - 1):
+            d = np.abs(
+                signatures[idx[i]] -
+                signatures[idx[i + 1:]]
+            ).sum(axis=1)
+
+            distances.extend(d.tolist())
+
+        within.append(float(np.median(distances)))
+
     if within:
-        thr = float(np.percentile(within, 90))
-        median = float(np.median(within))
-        n_below = int((nd <= thr).sum())
+        p50 = float(np.median(within))
+        p90 = float(np.percentile(within, 90))
+        n_below = int((nd <= p90).sum())
     else:
-        thr = None
-        median = None
+        p50 = None
+        p90 = None
         n_below = None
 
     return {
         "eval_idx": ev,
         "nn_idx": nn,
         "nn_dist": nd,
-        "within_group_p50": median,
-        "within_group_p90": thr,
+        "within_group_p50": p50,
+        "within_group_p90": p90,
         "n_eval_below_p90": n_below,
-        "n_eval": int(len(ev)),
+        "n_eval": int(len(ev))
     }
 
 
@@ -313,6 +394,36 @@ def plot_residual_pairs(thumbs: list[np.ndarray], manifest: pd.DataFrame, audit:
                     f"{manifest['source_dataset'].iat[j]} L1={audit['nn_dist'][o]:.2f}", fontsize=6)
     _save(fig, path)
     return fig
+
+
+def color_correction_metrics(before: np.ndarray, after: np.ndarray) -> dict:
+    """Compara descritores de cor antes e depois da correção."""
+
+    result = {}
+
+    for stage, rgb in (("before", before), ("after", after)):
+        hsv = rgb_to_hsv(np.clip(rgb, 0, 1))
+
+        s = hsv[..., 1]
+        v = hsv[..., 2]
+
+        result[f"mean_s_{stage}"] = float(s.mean())
+        result[f"mean_v_{stage}"] = float(v.mean())
+
+        result[f"bleaching_ratio_{stage}"] = bleaching_ratio(s, v)
+
+        for name, channel in (("s", s), ("v", v)):
+            values = percentiles(channel)
+
+            for q, value in zip((10, 25, 50, 75, 90), values):
+                result[f"{name}_p{q}_{stage}"] = float(value)
+
+    result["delta_mean_s"] = (result["mean_s_after"] - result["mean_s_before"])
+    result["delta_mean_v"] = (result["mean_v_after"] - result["mean_v_before"])
+
+    result["delta_bleaching_ratio"] = (result["bleaching_ratio_after"] - result["bleaching_ratio_before"])
+
+    return result
 
 
 def save_table(df: pd.DataFrame, path: str | Path) -> None:

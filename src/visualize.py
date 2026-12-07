@@ -105,30 +105,31 @@ def plot_before_after(images: list[np.ndarray], technique: str, size: int = 64, 
 
 def plot_mean_dct_spectrum(grays_by_class: dict[str, list[np.ndarray]], path=None):
     """Espectro DCT médio por classe com escala compartilhada."""
-    if not grays_by_class:
-        raise ValueError("Nenhuma classe fornecida")
 
     spectra = {}
+
     for cls, grays in grays_by_class.items():
+
         if len(grays) == 0:
-            raise ValueError(f"Classe sem imagens: {cls}")
+            continue
         energy = np.mean([(F.dct2_blocks(g * 255 - 128) ** 2).mean(axis=(0, 1)) for g in grays], axis=0)
         spectra[cls] = np.log10(energy + 1e-9)
+    if not spectra:
+        raise ValueError("Não existem imagens para análise.")
+    vmin = min(s.min() for s in spectra.values())
+    vmax = max(s.max() for s in spectra.values())
 
-    vmin = min(float(s.min()) for s in spectra.values())
-    vmax = max(float(s.max()) for s in spectra.values())
+    fig, axes = plt.subplots(1, len(spectra), figsize=(3.0 * len(spectra), 2.8), squeeze=False, layout="constrained")
 
-    fig, axes = plt.subplots(1, len(spectra), figsize=(3.0 * len(spectra), 2.8), squeeze=False)
-    axes = axes.ravel()
-    for ax, (cls, spectrum) in zip(axes, spectra.items()):
+    for ax, (cls, spectrum) in zip(axes.ravel(), spectra.items()):
         im = ax.imshow(spectrum, cmap="Blues", vmin=vmin, vmax=vmax)
         ax.grid(False)
-        ax.set_title(f"{CLASS_NAMES_PT.get(cls, cls)} (n={len(grays_by_class[cls])})")
+        ax.set_title(f"{CLASS_NAMES_PT.get(cls, cls)} "f"(n={len(grays_by_class[cls])})")
         ax.set_xticks([])
         ax.set_yticks([])
+    fig.colorbar(im, ax=axes.ravel().tolist(), fraction=0.046, label="log10 energia")
+    fig.suptitle("Espectro DCT 8x8 médio por classe")
 
-    fig.colorbar(im, ax=axes.tolist(), fraction=0.046, label="log10 energia")
-    fig.suptitle("Espectro DCT 8x8 médio por classe (canto superior esquerdo = DC)")
     _save(fig, path)
     return fig
 

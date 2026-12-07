@@ -1,0 +1,130 @@
+{
+  "n_teste_bhd": 160,
+  "n_grupos_teste": 53,
+  "classes_teste": {
+    "healthy": 80,
+    "bleached": 56,
+    "dead": 24
+  },
+  "confusoes": {
+    "BHD-only: E0 pixels crus": [
+      [
+        66,
+        10,
+        4
+      ],
+      [
+        18,
+        32,
+        6
+      ],
+      [
+        6,
+        2,
+        16
+      ]
+    ],
+    "BHD-only: E3 caracteristicas": [
+      [
+        74,
+        6,
+        0
+      ],
+      [
+        10,
+        40,
+        6
+      ],
+      [
+        4,
+        17,
+        3
+      ]
+    ],
+    "BHD-only: E8b caracteristicas + mediana": [
+      [
+        74,
+        6,
+        0
+      ],
+      [
+        6,
+        42,
+        8
+      ],
+      [
+        0,
+        21,
+        3
+      ]
+    ],
+    "BHD-only: Trivial (so brilho)": [
+      [
+        44,
+        32,
+        4
+      ],
+      [
+        21,
+        29,
+        6
+      ],
+      [
+        8,
+        14,
+        2
+      ]
+    ],
+    "3 fontes: E0 pixels crus": [
+      [
+        68,
+        3,
+        9
+      ],
+      [
+        15,
+        39,
+        2
+      ],
+      [
+        4,
+        5,
+        15
+      ]
+    ],
+    "3 fontes: E3 caracteristicas": [
+      [
+        72,
+        8,
+        0
+      ],
+      [
+        19,
+        34,
+        3
+      ],
+      [
+        5,
+        19,
+        0
+      ]
+    ],
+    "3 fontes: E8b caracteristicas + mediana": [
+      [
+        74,
+        6,
+        0
+      ],
+      [
+        6,
+        41,
+        9
+      ],
+      [
+        0,
+        24,
+        0
+      ]
+    ]
+  }
+}

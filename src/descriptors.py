@@ -74,6 +74,15 @@ def moments(channel: np.ndarray) -> tuple[float, float, float, float]:
     kurt = (d ** 4).mean() / var ** 2 - 3.0
     return float(mean), float(std), float(skew), float(kurt)
 
+def percentiles(channel: np.ndarray, quantiles: tuple[float, ...] = (10, 25, 50, 75, 90)) -> np.ndarray:
+    """Calcula os percentis da distribuição de um canal."""
+    x = np.asarray(channel, dtype=np.float64).ravel()
+
+    if x.size == 0:
+        return np.zeros(len(quantiles), dtype=np.float64)
+
+    return np.percentile(x, quantiles)
+
 
 def circular_moments(h_deg: np.ndarray, weights: np.ndarray | None = None) -> tuple[float, float, float]:
     """Componentes C e S da media circular do matiz e desvio circular sqrt(-2 ln R).
@@ -89,3 +98,22 @@ def circular_moments(h_deg: np.ndarray, weights: np.ndarray | None = None) -> tu
     s = float((w * np.sin(theta)).sum() / sw)
     r = max(np.hypot(c, s), 1e-8)
     return c, s, float(np.sqrt(-2.0 * np.log(min(r, 1.0))))
+
+
+def bleaching_ratio(saturation: np.ndarray, value: np.ndarray, s_threshold: float = 0.25, v_threshold: float = 0.75) -> float:
+    """Proporção de pixels com baixa saturação e alto brilho."""
+    s = np.asarray(saturation, dtype=np.float64)
+    v = np.asarray(value, dtype=np.float64)
+
+    if s.shape != v.shape:
+        raise ValueError("Os canais devem possuir as mesmas dimensões.")
+
+    if s.size == 0:
+        return 0.0
+
+    if not (0 <= s_threshold <= 1 and 0 <= v_threshold <= 1):
+        raise ValueError("Os limiares devem estar entre 0 e 1.")
+
+    mask = (s <= s_threshold) & (v >= v_threshold)
+
+    return float(mask.mean())

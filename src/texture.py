@@ -34,31 +34,44 @@ def glcm(gray_q: np.ndarray, levels: int, distance: int, angle: float, mask: np.
 
 
 def glcm_props(P: np.ndarray) -> dict[str, float]:
-    """Contraste, homogeneidade, energia (raiz da ASM) e correlacao de uma GLCM."""
+    """Calcula as propriedades de uma GLCM."""
+
     P = np.asarray(P, dtype=np.float64)
-    if P.sum() == 0:
-        return {
-            "contrast": 0.0,
-            "homogeneity": 0.0,
-            "energy": 0.0,
-            "correlation": 0.0,
-        }
-    P = P / P.sum()
+
+    if (P.ndim != 2 or P.shape[0] != P.shape[1] or P.size == 0):
+        raise ValueError("Matriz GLCM inválida.")
+    if not np.isfinite(P).all() or np.any(P < 0):
+        raise ValueError("GLCM contém valores inválidos.")
+
+    total = P.sum()
+
+    # Ausência de pares válidos
+    if total == 0:
+        return {"contrast": 0.0, "homogeneity": 0.0, "energy": 0.0, "correlation": 0.0}
+
+    P = P / total
     n = P.shape[0]
+
     i, j = np.indices((n, n), dtype=np.float64)
+
     diff2 = (i - j) ** 2
-    mu_i, mu_j = (i * P).sum(), (j * P).sum()
+
+    mu_i = (i * P).sum()
+    mu_j = (j * P).sum()
+
     std_i = np.sqrt((P * (i - mu_i) ** 2).sum())
     std_j = np.sqrt((P * (j - mu_j) ** 2).sum())
+
     if std_i < 1e-15 or std_j < 1e-15:
         corr = 1.0
     else:
         corr = float((P * (i - mu_i) * (j - mu_j)).sum() / (std_i * std_j))
+
     return {
         "contrast": float((P * diff2).sum()),
         "homogeneity": float((P / (1.0 + diff2)).sum()),
         "energy": float(np.sqrt((P ** 2).sum())),
-        "correlation": corr,
+        "correlation": float(np.clip(corr, -1, 1))
     }
 
 

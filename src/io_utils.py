@@ -24,41 +24,78 @@ def resolve_path(path: str | Path) -> Path:
 
 
 def _to_rgb_uint8(img: np.ndarray) -> np.ndarray:
-    """Converte a saida do decodificador (BGR, BGRA, cinza, 16 bits) em RGB uint8."""
+    """Converte imagens decodificadas para RGB uint8."""
+
+    img = np.asarray(img)
+
+    if img.size == 0:
+        raise ValueError("Imagem vazia.")
+    
+    if img.ndim not in (2, 3):
+        raise ValueError(f"Dimensões inválidas: {img.shape}")
+    
+    # Conversão de profundidade
     if img.dtype == np.uint16:
-        img = (img.astype(np.float64) / 257.0).round().astype(np.uint8)
+        img = np.round(img.astype(np.float64) / 257.0).astype(np.uint8)
+
+    elif np.issubdtype(img.dtype, np.floating):
+        if not np.isfinite(img).all():
+            raise ValueError("Imagem contém NaN ou infinito.")
+        
+        if img.min() < 0 or img.max() > 1:
+            raise ValueError("Imagem float fora do intervalo [0, 1].")
+        
+        img = np.round(img * 255).astype(np.uint8)
+
     elif img.dtype != np.uint8:
-        img = np.clip(img, 0, 255).astype(np.uint8)
+        raise ValueError(f"Tipo de imagem não suportado: {img.dtype}")
+
+    # Conversão dos canais
     if img.ndim == 2:
         img = np.stack([img, img, img], axis=-1)
-    elif img.shape[2] == 4:
-        img = img[..., :3]
+
     elif img.shape[2] == 1:
         img = np.repeat(img, 3, axis=2)
-    return np.ascontiguousarray(img[..., ::-1])  # BGR -> RGB (inversao de eixo)
+
+    elif img.shape[2] == 4:
+        if np.any(img[..., 3] != 255):
+            raise ValueError("Imagem contém pixels transparentes.")
+        
+        img = img[..., :3]
+
+    elif img.shape[2] != 3:
+        raise ValueError(f"Quantidade de canais inválida: {img.shape[2]}")
+    
+    return np.ascontiguousarray(img[..., ::-1])
 
 
 def decode_image_bytes(buf: bytes) -> np.ndarray:
     """Decodifica bytes de uma imagem em RGB uint8."""
+
     if not buf:
-        raise IOError("Arquivo de imagem vazio")
+        raise IOError("Arquivo de imagem vazio.")
+
     data = np.frombuffer(buf, dtype=np.uint8)
+
     try:
         img = cv2.imdecode(data, cv2.IMREAD_UNCHANGED)
     except cv2.error as exc:
-        raise IOError("Falha ao decodificar a imagem") from exc
+        raise IOError("Falha na decodificação da imagem.") from exc
     if img is None:
-        raise IOError("Não foi possível decodificar a imagem")
+        raise IOError("Não foi possível decodificar a imagem.")
+
     return _to_rgb_uint8(img)
 
 
 def read_image_uint8(path: str | Path) -> np.ndarray:
     """Lê uma imagem do disco como RGB uint8."""
+
     p = resolve_path(path)
+
     try:
         return decode_image_bytes(p.read_bytes())
-    except IOError as exc:
-        raise IOError(f"Não foi possível ler a imagem: {p}") from exc
+    except (OSError, ValueError) as exc:
+        raise IOError(f"Imagem ilegível, inválida ou corrompida: {p}") from exc
 
 
 def read_image(path: str | Path) -> np.ndarray:

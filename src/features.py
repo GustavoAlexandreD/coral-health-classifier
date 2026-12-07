@@ -43,8 +43,8 @@ EXPERIMENT_GROUPS = {
 }
 
 DEFAULT_CFG = {
-    "image_size": 128,
-    "color": {"bins": 16},
+    "image_size": 64,
+    "color": {"bins": 16, "extended": False, "include_pre_wb": False, "s_threshold": 0.25, "v_threshold": 0.75},
     "entropy": {"bins": 256, "local_block": 16},
     "glcm": {"levels": 32, "distance": 1, "angles_deg": [0, 45, 90, 135]},
     "lbp": {"scales": [[8, 1], [16, 2]], "compact": True},
@@ -73,6 +73,15 @@ def group_feature_names(cfg: dict | None = None) -> dict[str, list[str]]:
     color = ([f"h_hist_{i:02d}" for i in range(bins)] + [f"s_hist_{i:02d}" for i in range(bins)]
              + [f"v_hist_{i:02d}" for i in range(bins)]
              + ["h_circ_c", "h_circ_s", "h_circ_std", "s_mean", "s_std", "v_mean", "v_std"])
+    
+    ccfg = _get(cfg, "color")
+    extended_names = ([f"s_p{q}" for q in (10, 25, 50, 75, 90)] + [f"v_p{q}" for q in (10, 25, 50, 75, 90)] + ["bleaching_ratio"])
+    if ccfg["extended"]:
+        color += extended_names
+
+    if ccfg["include_pre_wb"]:
+        color += [f"pre_wb_{name}" for name in extended_names]
+
     stats = ["s_skew", "s_kurt", "v_skew", "v_kurt", "gray_skew", "gray_kurt"]
     entropy = ["ent_gray", "ent_h", "ent_s", "ent_v", "ent_local_mean", "ent_local_std"]
     texture = [f"glcm_{p}_{a}" for p in ("contrast", "homogeneity", "energy", "correlation")
@@ -167,6 +176,19 @@ def preprocess(img_rgb: np.ndarray, cfg: dict, use_mask: bool = False, use_wb: b
 
 
 # ---------------------------------------------------------------- grupos
+def _extended_color(hsv: np.ndarray, m: np.ndarray | None, ccfg: dict) -> list[float]:
+    """Descritores complementares de saturação e brilho."""
+
+    s = hsv[..., 1]
+    v = hsv[..., 2]
+
+    if m is not None:
+        s, v = s[m], v[m]
+
+    return (D.percentiles(s).tolist() + D.percentiles(v).tolist() 
+            + [D.bleaching_ratio(s, v, s_threshold=ccfg["s_threshold"], v_threshold=ccfg["v_threshold"])])
+
+
 
 def _color(hsv: np.ndarray, m: np.ndarray | None, bins: int) -> list[float]:
     h, s, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
@@ -278,6 +300,62 @@ def features_from_stages(stages: dict, cfg: dict) -> np.ndarray:
         raise ValueError(f"Descritores inválidos: {invalid_names.tolist()}")
 
     return out
+
+
+def features_from_stages(stages: dict, cfg: dict) -> np.ndarray:
+    """Calcula e valida o vetor completo de características."""
+
+    hsv = stages["hsv"]
+    gray = stages["gray"]
+    m = stages["mask"]
+
+    ccfg = _get(cfg, "color")
+    mbc = _get(cfg, "mask")["min_block_cover"]
+
+    # Descritores de cor existentes
+    color = _color(hsv, m, ccfg["bins"])
+
+    # Descritores complementares
+    if ccfg["extended"]:
+        color += _extended_color(hsv, m, ccfg)
+
+    # Descritores anteriores ao Gray World
+    if ccfg["include_pre_wb"]:
+        pre_wb_hsv = P.rgb_to_hsv(stages["filtered"])
+        color += _extended_color(pre_wb_hsv, m, ccfg)
+
+    # Extração por grupo
+    groups = {
+        "color": color,
+        "stats": _stats(hsv, gray, m),
+        "entropy": _entropy(hsv, gray, m,  _get(cfg, "entropy"), mbc),
+        "texture": _texture(gray, m, _get(cfg, "glcm"), _get(cfg, "lbp")),
+        "frequency": _frequency(gray, m, _get(cfg, "dct"), mbc),
+        "edges": _edges(gray, m)
+    }
+
+    expected = group_feature_names(cfg)
+    vectors = []
+
+    # Validação individual dos grupos
+    for group in GROUP_ORDER:
+        values = np.asarray(groups[group], dtype=np.float64)
+
+        if values.shape != (len(expected[group]),):
+            raise ValueError(
+                f"Dimensão incorreta no grupo '{group}': "
+                f"esperado {len(expected[group])}, "
+                f"recebido {values.shape}"
+            )
+
+        invalid = ~np.isfinite(values)
+
+        if invalid.any():
+            names = np.asarray(expected[group])[invalid]
+            raise ValueError(f"Características inválidas em '{group}': " f"{names.tolist()}")
+        vectors.append(values)
+
+    return np.concatenate(vectors)
 
 
 def extract_features(img_rgb: np.ndarray, cfg: dict, use_mask: bool = False, use_wb: bool = True,

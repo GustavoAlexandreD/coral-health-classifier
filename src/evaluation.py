@@ -38,17 +38,58 @@ apply_style()
 
 # ---------------------------------------------------------------- metricas
 
+
 def compute_metrics(y_true: np.ndarray, y_pred: np.ndarray, labels: list[int],
-                    class_names: list[str]) -> dict:
-    """Acuracia, precisao, recall e F1 por classe e macro."""
-    p, r, f, s = precision_recall_fscore_support(y_true, y_pred, labels=labels, zero_division=0)
-    out = {"accuracy": float(accuracy_score(y_true, y_pred)),
-           "precision_macro": float(p.mean()), "recall_macro": float(r.mean()), "f1_macro": float(f.mean())}
+                    class_names: list[str], groups: np.ndarray | None = None) -> dict:
+    """Calcula métricas com ponderação opcional por grupo."""
+
+    y_true = np.asarray(y_true)
+    y_pred = np.asarray(y_pred)
+
+    if len(y_true) != len(y_pred):
+        raise ValueError("Dimensões incompatíveis.")
+
+    if len(labels) != len(class_names):
+        raise ValueError("Labels e nomes incompatíveis.")
+
+    if len(y_true) == 0:
+        raise ValueError("Conjunto de avaliação vazio.")
+
+    weights = None
+
+    if groups is not None:
+        groups = np.asarray(groups)
+
+        if len(groups) != len(y_true):
+            raise ValueError("Quantidade de grupos incompatível.")
+
+        _, inverse, counts = np.unique(
+            groups,
+            return_inverse=True,
+            return_counts=True
+        )
+
+        weights = 1.0 / counts[inverse]
+
+    p, r, f, s = precision_recall_fscore_support(y_true, y_pred, labels=labels, sample_weight=weights, zero_division=0)
+
+    out = {
+        "accuracy": float(accuracy_score(y_true, y_pred, sample_weight=weights)),
+        "precision_macro": float(p.mean()),
+        "recall_macro": float(r.mean()),
+        "f1_macro": float(f.mean())
+    }
+
     for i, name in enumerate(class_names):
         out[f"precision_{name}"] = float(p[i])
         out[f"recall_{name}"] = float(r[i])
         out[f"f1_{name}"] = float(f[i])
-        out[f"support_{name}"] = int(s[i])
+
+        out[f"support_{name}"] = int((y_true == labels[i]).sum())
+
+        if weights is not None:
+            out[f"weighted_support_{name}"] = float(s[i])
+
     return out
 
 

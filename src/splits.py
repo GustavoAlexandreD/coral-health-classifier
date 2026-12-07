@@ -74,38 +74,53 @@ def choose_tau(dist: np.ndarray, tau: int = 8, max_group_frac: float = 0.03) -> 
     return 0, similarity_groups(dist, 0)
 
 
-def make_splits(y: np.ndarray, groups: np.ndarray, seed: int = 42, n_splits: int = 20,
+def make_splits(y: np.ndarray, groups: np.ndarray, seed: int = 42, n_splits: int = 20, 
                 train_folds=range(0, 14), val_folds=range(14, 17), test_folds=range(17, 20)) -> np.ndarray:
-    """Atribui 'train', 'val' ou 'test' a cada amostra em um passo de StratifiedGroupKFold."""
+    """Divisão estratificada e agrupada com validação."""
+
     y = np.asarray(y)
     groups = np.asarray(groups)
-    if y.ndim != 1 or groups.ndim != 1:
-        raise ValueError("y e groups devem ser unidimensionais")
-    if len(y) != len(groups) or len(y) == 0:
-        raise ValueError("Rótulos e grupos incompatíveis")
-    if not 2 <= n_splits <= len(np.unique(groups)):
-        raise ValueError("Quantidade de dobras inválida")
 
-    train_folds = list(train_folds)
-    val_folds = list(val_folds)
-    test_folds = list(test_folds)
-    all_folds = train_folds + val_folds + test_folds
+    if y.ndim != 1 or groups.ndim != 1:
+        raise ValueError("Vetores de entrada inválidos.")
+    if len(y) != len(groups) or len(y) == 0:
+        raise ValueError("Labels e grupos incompatíveis.")
+
+    partitions = {"train": list(train_folds), "val": list(val_folds), "test": list(test_folds)}
+    all_folds = [f for folds in partitions.values() for f in folds]
+
     if sorted(all_folds) != list(range(n_splits)):
-        raise ValueError("Cada dobra deve pertencer a exatamente um conjunto")
-    if not all((train_folds, val_folds, test_folds)):
-        raise ValueError("Os três conjuntos devem possuir dobras")
+        raise ValueError("As dobras devem ser atribuídas exatamente uma vez.")
+    if len(np.unique(groups)) < n_splits:
+        raise ValueError("Quantidade insuficiente de grupos.")
 
     sgkf = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=seed)
     fold = np.full(len(y), -1)
+
     for k, (_, test_idx) in enumerate(sgkf.split(np.zeros(len(y)), y, groups)):
         fold[test_idx] = k
 
-    out = np.full(len(y), None, dtype=object)
-    out[np.isin(fold, train_folds)] = "train"
-    out[np.isin(fold, val_folds)] = "val"
-    out[np.isin(fold, test_folds)] = "test"
-    if any(s is None for s in out):
-        raise RuntimeError("Existem amostras sem conjunto")
+    out = np.full(len(y), "", dtype=object)
+
+    for name, folds in partitions.items():
+        out[np.isin(fold, folds)] = name
+    if np.any(out == ""):
+        raise RuntimeError("Existem imagens sem partição.")
+
+    classes = set(np.unique(y))
+
+    for name in partitions:
+        idx = out == name
+
+        if not idx.any():
+            raise RuntimeError(f"Partição vazia: {name}")
+        if set(np.unique(y[idx])) != classes:
+            raise RuntimeError(f"Classes ausentes na partição {name}.")
+
+    for a, b in (("train", "val"), ("train", "test"), ("val", "test")):
+        overlap = np.intersect1d(groups[out == a], groups[out == b])
+        if overlap.size:
+            raise RuntimeError(f"Grupos compartilhados entre {a} e {b}.")
     return out
 
 
@@ -114,30 +129,64 @@ def cv_splitter(n_splits: int = 5, seed: int = 42) -> StratifiedGroupKFold:
     return StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=seed)
 
 
-def leakage_report(dist: np.ndarray, split: np.ndarray, groups: np.ndarray, bits: int = 10) -> dict:
-    """Relatório de vazamento: menores distâncias teste/val ao treino, estatísticas dos grupos e grupos compartilhados."""
+def leakage_report(dist: np.ndarray, split: np.ndarray, groups: np.ndarray, bits: int = 10, tau: int | None = None) -> dict:
+    """Auditoria de similaridade e vazamento entre partições."""
+
     split = np.asarray(split)
     groups = np.asarray(groups)
-    tr = np.flatnonzero(split == "train")
+    dist = np.asarray(dist)
+
+    n = len(split)
+
+    if n == 0 or dist.shape != (n, n) or len(groups) != n:
+        raise ValueError("Dimensões incompatíveis.")
+
     out = {}
+    pairs = (("test", "train"), ("val", "train"), ("test", "val"))
 
-    # Distâncias mínimas entre validação/teste e treinamento
-    for name in ("test", "val"):
-        idx = np.flatnonzero(split == name)
-        mind = dist[np.ix_(idx, tr)].min(axis=1) if len(idx) and len(tr) else np.array([])
-        out[f"{name}_min_dist_to_train"] = mind.tolist()
-        out[f"{name}_frac_within_{bits}_bits"] = float((mind <= bits).mean()) if mind.size else 0.0
+    for a, b in pairs:
 
-    # Estatísticas dos grupos existentes
-    unique_groups, sizes = np.unique(groups, return_counts=True)
-    out["group_sizes_hist"] = {int(k): int(v) for k, v in zip(*np.unique(sizes, return_counts=True))}
+        ia = np.flatnonzero(split == a)
+        ib = np.flatnonzero(split == b)
+
+        if not len(ia) or not len(ib):
+            raise ValueError(f"Partição vazia: {a} ou {b}")
+
+        cross = dist[np.ix_(ia, ib)]
+        mind = cross.min(axis=1)
+
+        out[f"{a}_min_dist_to_{b}"] = mind.tolist()
+        out[f"{a}_min_hamming_to_{b}"] = int(mind.min())
+        out[f"{a}_median_hamming_to_{b}"] = float( np.median(mind))
+        out[f"{a}_frac_within_{bits}_bits_to_{b}"] = float((mind <= bits).mean())
+        out[f"{a}_{b}_identical_hash_pairs"] = int(np.count_nonzero(cross == 0))
+
+        # Compatibilidade com relatórios anteriores
+        if b == "train":
+            out[f"{a}_frac_within_{bits}_bits"] = float((mind <= bits).mean()
+                                                        )
+        shared = np.intersect1d(groups[ia], groups[ib])
+
+        out[f"{a}_{b}_shared_groups"] = shared.tolist()
+
+        if tau is not None:
+            out[f"{a}_{b}_pairs_within_tau"] = int(np.count_nonzero(cross <= tau))
+
+    _, sizes = np.unique(groups, return_counts=True)
+
+    values, counts = np.unique(sizes, return_counts=True)
+
+    out["group_sizes_hist"] = {int(k): int(v) for k, v in zip(values, counts)}
     out["n_groups"] = int(len(sizes))
-    out["largest_group"] = int(sizes.max()) if sizes.size else 0
+    out["largest_group"] = int(sizes.max())
+    out["largest_group_frac"] = float(sizes.max() / n)
+    out["min_cross_split_distance"] = (min_cross_split_distance(dist, split))
+    out["group_leakage_detected"] = any(len(out[f"{a}_{b}_shared_groups"]) > 0 for a, b in pairs)
 
-    # Verificação de grupos presentes em diferentes conjuntos
-    shared_groups = [g for g in unique_groups if len(np.unique(split[groups == g])) > 1]
-    out["n_shared_groups"] = len(shared_groups)
-    out["has_group_leakage"] = bool(shared_groups)
+    if tau is not None:
+        out["tau"] = int(tau)
+        out["similarity_violation_detected"] = any(out[f"{a}_{b}_pairs_within_tau"] > 0 for a, b in pairs)
+
     return out
 
 
