@@ -25,6 +25,7 @@ EXTRA = {
     "src/splits.py": {"sklearn"},
     "data/download_dataset.py": {"huggingface_hub"},
     "data/build_manifest.py": {"download_dataset"},
+    "scripts/bhd_only.py": {"run_experiments"},
 }
 DIR_EXTRA = {
     "app": {"streamlit"},
