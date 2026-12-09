@@ -24,7 +24,6 @@ import pandas as pd
 
 import warnings  # noqa: E402
 
-# SVC(probability=True) esta depreciado no sklearn 1.9 mas segue valido ate 1.11 (versao fixada em requirements)
 warnings.filterwarnings("ignore", message="The `probability` parameter was deprecated", category=FutureWarning)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -74,7 +73,6 @@ class Runner:
         self.specs: dict = {}
         self.n_boot = cfg["bootstrap"]["n"]
 
-    # ------------------------------------------------------------ dados
     def X(self, groups: list[str] | None = None, **flags) -> np.ndarray:
         """Matriz de caracteristicas (cache) restrita aos grupos pedidos."""
         X = FT.extract_dataset(self.m, self.cfg, self.cfg["paths"]["cache"], n_jobs=1, verbose=False, **flags)
@@ -84,7 +82,6 @@ class Runner:
         return FT.extract_dataset(self.m, self.cfg, self.cfg["paths"]["cache"], kind="raw", verbose=False,
                                   size=self.cfg["baseline_size"])
 
-    # ------------------------------------------------------------ protocolo
     def run(self, exp: str, X: np.ndarray, description: str = "", selection: bool = True,
             use_pca: bool = False, families=("knn", "svm"), spec: dict | None = None) -> dict:
         t0 = time.time()
@@ -138,8 +135,6 @@ class Runner:
     def save_table(self) -> None:
         pd.DataFrame(self.rows).to_csv(self.res_dir / "results.csv", index=False)
 
-
-# ---------------------------------------------------------------- hipoteses
 
 def group_boot_diff(values: np.ndarray, is_a: np.ndarray, is_b: np.ndarray, groups: np.ndarray,
                     n_boot: int, seed: int) -> tuple[float, float, float]:
@@ -216,8 +211,8 @@ def hypothesis_h2(R: Runner) -> dict:
         tab = class_means_table(R, X, ["s_mean", "v_mean"], idx)
         tab.to_csv(R.res_dir / f"h2_sv_{tag}.csv", index=False)
         yy, gg = R.y[idx], R.groups[idx]
-        ds = group_boot_diff(X[idx, 0], yy == 1, yy == 0, gg, R.n_boot, R.seed)  # S: branq - saud
-        dv = group_boot_diff(X[idx, 1], yy == 1, yy == 0, gg, R.n_boot, R.seed)  # V: branq - saud
+        ds = group_boot_diff(X[idx, 0], yy == 1, yy == 0, gg, R.n_boot, R.seed)
+        dv = group_boot_diff(X[idx, 1], yy == 1, yy == 0, gg, R.n_boot, R.seed)
         s_ok, v_ok = ds[2] < 0, dv[1] > 0
         out[tag] = {"S_bleached_minus_healthy": dict(zip(("diff", "ci_lo", "ci_hi"), ds)),
                     "V_bleached_minus_healthy": dict(zip(("diff", "ci_lo", "ci_hi"), dv)),
@@ -260,8 +255,6 @@ def experiment_e9ii(R: Runner, inputs: dict) -> dict:
     out["H4_outcome"] = "confirmada" if all(v["mean"] > 0 for v in h4.values()) else "refutada"
     return out
 
-
-# ---------------------------------------------------------------- figuras
 
 def sensitivity_figures(R: Runner, exp: str) -> None:
     """Curva F1 x k (VC e validacao) e mapa C x gamma (VC) do experimento escolhido (secao 9.4)."""
@@ -340,8 +333,6 @@ def mask_gallery(R: Runner, n: int = 20) -> float:
     return float(stats["fallback"].mean())
 
 
-# ---------------------------------------------------------------- principal
-
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--minimal", action="store_true", help="executa apenas o minimo viavel")
@@ -353,11 +344,9 @@ def main() -> None:
     t_start = time.time()
     summary: dict = {"minimal": args.minimal}
 
-    # E0: pixels crus (D-002), so z-score.
     Xraw = R.X_raw()
     R.run("E0", Xraw, selection=False, spec={"X": Xraw, "kind": "raw"})
 
-    # E1-E5a: adicao incremental de grupos.
     incremental = ["E1", "E2", "E3", "E4"] + ([] if args.minimal else ["E5a"])
     for e in incremental:
         Xe = R.X(FT.EXPERIMENT_GROUPS[e])
@@ -371,12 +360,10 @@ def main() -> None:
     best_input = max(main_inputs, key=lambda e: (R.row(e)["cv_f1"], -main_inputs.index(e)))
     summary["best_input"] = best_input
 
-    # G2: melhor entre E1 e E5b (pela VC) contra E0 no teste.
     d = R.diff(best_input, "E0")
     summary["G2"] = {"best": best_input, "diff_vs_E0": d[0], "ci_lo": d[1], "ci_hi": d[2],
                      "outcome": "comprovado" if d[1] > 0 else ("E0 melhor" if d[2] < 0 else "nao comprovado")}
 
-    # E5c: ablacao leave-one-group-out (vetor completo; no minimo viavel parte de E4).
     base = "E4" if args.minimal else "E5a"
     base_groups = FT.EXPERIMENT_GROUPS[base]
     abl = []
@@ -392,7 +379,6 @@ def main() -> None:
     abl_df.to_csv(R.res_dir / "ablation_e5c.csv", index=False)
     EV.plot_group_ablation(abl_df, R.fig_dir / "ablation_e5c.png", title=f"Ablacao por grupo (E5c, base {base})")
 
-    # E6: sem Gray World, partindo da melhor entrada entre E5a/E5b (ou da melhor executada).
     cands = [e for e in ["E4", "E5a", "E5b"] if e in R.specs] if args.minimal else ["E5a", "E5b"]
     e6_from = max(cands, key=lambda e: R.row(e)["cv_f1"])
     sp = R.specs[e6_from]
@@ -403,14 +389,12 @@ def main() -> None:
     summary["E6"] = {"from": e6_from, "gray_world_gain": d6[0], "ci_lo": d6[1], "ci_hi": d6[2]}
 
     if not args.minimal:
-        # E7: KNN x SVM, com e sem PCA, sobre a melhor entrada.
         sp = R.specs[best_input]
         for pca in (False, True):
             for fam in ("knn", "svm"):
                 R.run(f"E7-{fam}{'-pca' if pca else ''}", sp["X"], families=(fam,), use_pca=pca,
                       description=f"{best_input}, {fam.upper()}{' + PCA 95%' if pca else ''}",
                       spec={"X": sp["X"], "groups": sp["groups"], "flags": sp["flags"]})
-        # E8: pre-filtros espaciais sobre a melhor entrada.
         for tag, extra in (("E8a", {"denoise": "gaussian"}), ("E8b", {"denoise": "median"}),
                            ("E8c", {"equalize": True})):
             flags = dict(sp["flags"], **extra)
@@ -420,8 +404,6 @@ def main() -> None:
             d8 = R.diff(tag, best_input)
             summary[tag] = {"diff_vs_best_input": d8[0], "ci_lo": d8[1], "ci_hi": d8[2]}
 
-        # E10 (D-018): sem desfazer rotacao/cisalhamento. Os cantos pretos aparecem em 85% das imagens
-        # BHD com proporcao diferente por classe; a diferenca mede quanto o atalho geometrico inflaria F1.
         flags = dict(sp["flags"], derotate=False)
         X10 = R.X(sp["groups"], **flags)
         R.run("E10", X10, description=f"{best_input} sem desrotacao", spec={"X": X10, "groups": sp["groups"],
@@ -432,13 +414,11 @@ def main() -> None:
         summary["E10"] = {k: dict(zip(("diff", "ci_lo", "ci_hi"), R.diff(a, b)))
                           for k, (a, b) in {"features": ("E10", best_input), "raw": ("E10-E0", "E0")}.items()}
 
-    # E9(i) / H3: classificador trivial.
     Xt = FT.trivial_features(R.m)
     R.run("E9i", Xt, selection=False, spec={"X": Xt, "kind": "trivial"})
     d3 = R.diff("E4", "E9i")
     summary["H3"] = {"E4_minus_trivial": d3[0], "ci_lo": d3[1], "ci_hi": d3[2], "outcome": EV.h3_outcome(d3[1], d3[2])}
 
-    # E9(iii): erro por fonte no teste principal.
     per_src = []
     for e in ["E0", "E4", best_input, "E9i"]:
         rep = EV.per_source_report(R.y[R.te], R.preds[e], R.sources[R.te], R.labels, R.classes)
@@ -447,16 +427,13 @@ def main() -> None:
     per_src_df = pd.concat(per_src).drop_duplicates(subset=["experiment", "source"])
     per_src_df.to_csv(R.res_dir / "e9iii_per_source.csv", index=False)
 
-    # E9(ii) / H4: so BHD com CV aninhada.
     if not args.minimal and not args.skip_nested:
         summary["E9ii"] = experiment_e9ii(R, {"E0": (Xraw, False), "E4": (R.X(FT.EXPERIMENT_GROUPS["E4"]), True),
                                               "E5b": (R.X(list(FT.GROUP_ORDER), use_mask=True), True)})
 
-    # H1 e H2 (no treino, C5).
     summary["H1"] = hypothesis_h1(R)
     summary["H2"] = hypothesis_h2(R)
 
-    # Graficos principais.
     main_exps = [r["experiment"] for r in R.rows if not r["experiment"].startswith(("E5c", "E7"))]
     tab = pd.DataFrame(R.rows).set_index("experiment").loc[main_exps].reset_index()
     EV.plot_experiment_bars(tab, R.fig_dir / "experiments_f1.png")
@@ -468,7 +445,6 @@ def main() -> None:
     for e in dict.fromkeys([best_input, "E0"]):
         error_figures(R, e)
 
-    # Modelo final serializado (RF-23): melhor pela VC entre as entradas principais e variacoes.
     cand_final = [e for e in main_inputs + ["E6", "E8a", "E8b", "E8c"] if e in R.specs]
     final_exp = max(cand_final, key=lambda e: R.row(e)["cv_f1"])
     sp = R.specs[final_exp]

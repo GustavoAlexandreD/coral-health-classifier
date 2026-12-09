@@ -26,7 +26,6 @@ def main() -> None:
     out = ROOT / "paper" / "figures"
     out.mkdir(parents=True, exist_ok=True)
     m = pd.read_csv(ROOT / cfg["dataset"]["manifest"])
-    # uma imagem por classe da BHD com aumento (para mostrar a desrotacao) e um morto do EILAT
     pick = pd.concat([m[(m.label == "healthy") & (m.augmentation == "rotation")].sample(1, random_state=3),
                       m[(m.label == "bleached") & (m.augmentation == "shear")].sample(1, random_state=3),
                       m[(m.label == "dead") & (m.source_dataset == "BHD")].sample(1, random_state=3),

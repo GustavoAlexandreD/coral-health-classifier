@@ -27,7 +27,7 @@ def test_local_entropy(rng):
     noise = rng.integers(0, 256, (64, 64)) / 255.0
     le = D.local_entropy(noise, 16)
     assert le.shape == (4, 4)
-    assert le.mean() > 0.85 * 8  # perto do maximo log2(256) = 8 bits
+    assert le.mean() > 0.85 * 8
 
 
 def test_moments_match_scipy(gray):

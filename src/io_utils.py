@@ -35,7 +35,7 @@ def _to_rgb_uint8(img: np.ndarray) -> np.ndarray:
         img = img[..., :3]
     elif img.shape[2] == 1:
         img = np.repeat(img, 3, axis=2)
-    return np.ascontiguousarray(img[..., ::-1])  # BGR -> RGB (inversao de eixo)
+    return np.ascontiguousarray(img[..., ::-1])
 
 
 def decode_image_bytes(buf: bytes) -> np.ndarray:

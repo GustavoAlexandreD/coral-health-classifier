@@ -12,7 +12,6 @@ import numpy as np
 
 from .preprocessing import resize_area
 
-# Tabela de luminancia do JPEG (Wallace, 1992).
 JPEG_LUMA_TABLE = np.array([
     [16, 11, 10, 16, 24, 40, 51, 61],
     [12, 12, 14, 19, 26, 58, 60, 55],
@@ -24,7 +23,7 @@ JPEG_LUMA_TABLE = np.array([
     [72, 92, 95, 98, 112, 100, 103, 99],
 ], dtype=np.float64)
 
-PSNR_CAP = 100.0  # valor gravado quando a reconstrucao e exata (MSE = 0)
+PSNR_CAP = 100.0
 
 
 def dct_matrix(n: int = 8) -> np.ndarray:
@@ -128,7 +127,6 @@ def huffman_bits(q: np.ndarray) -> int:
         return 0
     if values.size == 1:
         return int(counts[0])
-    # Soma dos pesos dos nos internos = soma(freq * comprimento): evita guardar listas.
     heap = [int(c) for c in counts]
     heapq.heapify(heap)
     total = 0
@@ -166,7 +164,7 @@ def compression_stats(gray: np.ndarray, qualities=(10, 50, 90)) -> dict:
     return out
 
 
-BAND_SLICES = {"low": slice(1, 6), "mid": slice(6, 21), "high": slice(21, 64)}  # D-009
+BAND_SLICES = {"low": slice(1, 6), "mid": slice(6, 21), "high": slice(21, 64)}
 
 
 def zigzag_energy(coefs: np.ndarray, block_mask: np.ndarray | None = None) -> np.ndarray:

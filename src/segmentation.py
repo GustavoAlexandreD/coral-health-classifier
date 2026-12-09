@@ -36,7 +36,6 @@ def disk(radius: int) -> np.ndarray:
 def _morph(mask: np.ndarray, se: np.ndarray, erode_op: bool) -> np.ndarray:
     se = np.asarray(se, dtype=bool)
     kh, kw = se.shape
-    # Fora da imagem: 1 na erosao e 0 na dilatacao (a borda nao altera o resultado).
     padded = np.pad(np.asarray(mask, bool), ((kh // 2, kh // 2), (kw // 2, kw // 2)),
                     constant_values=erode_op)
     win = sliding_window_view(padded, (kh, kw))[:, :, se]

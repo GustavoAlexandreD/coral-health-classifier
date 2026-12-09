@@ -48,7 +48,7 @@ def test_hashes_reproducible(manifest):
         pytest.skip("imagens nao baixadas")
     assert hashlib.sha256(resolve_path(r.path).read_bytes()).hexdigest() == r.sha256
     img = read_image(r.path)
-    canon, _ = derotate(center_crop_square(img))  # D-018: phash da imagem canonica
+    canon, _ = derotate(center_crop_square(img))
     d8 = phash_dihedral_hex(rgb_to_gray(canon))
     assert d8[0] == r.phash
     assert ";".join(d8) == r.phash_d8

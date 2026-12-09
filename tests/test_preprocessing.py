@@ -54,7 +54,7 @@ def test_gray_world_equalizes_means(rng):
 
 def test_red_compensation(rgb):
     img = rgb.copy()
-    img[..., 0] *= 0.4  # agua absorve o vermelho
+    img[..., 0] *= 0.4
     out = P.red_compensation(img)
     assert out.min() >= 0 and out.max() <= 1
     assert out[..., 0].mean() > img[..., 0].mean()
@@ -63,7 +63,7 @@ def test_red_compensation(rgb):
 
 def test_rgb_to_hsv_matches_cv2(rng):
     img = rng.random((40, 40, 3))
-    img[0, 0] = [0.5, 0.5, 0.5]  # cinza: S = 0
+    img[0, 0] = [0.5, 0.5, 0.5]
     img[0, 1] = [0, 0, 0]
     ours = P.rgb_to_hsv(img)
     ref = cv2.cvtColor(img.astype(np.float32)[..., ::-1].copy(), cv2.COLOR_BGR2HSV).astype(np.float64)
@@ -91,8 +91,6 @@ def test_normalize01():
     np.testing.assert_array_equal(P.normalize01(np.ones(4)), np.zeros(4))
 
 
-# ------------------------------------------------------------------ D-018: desrotacao
-
 def _scene(s=227):
     """Cena sintetica suave e sem pixels pretos (para nao confundir com os cantos)."""
     yy, xx = np.mgrid[0:s, 0:s] / s
@@ -119,9 +117,9 @@ def test_derotate_recovers_rotated_square(angle):
     assert abs(abs(est) - abs(angle)) < 1.5 or abs(abs(est) - 45.0) < 1.5 and abs(abs(angle) - 45.0) < 1.5
     assert abs(scale - 1.0 / (np.cos(t) + np.sin(t))) < 0.03
     out, ang = P.derotate(rot)
-    assert (out.max(axis=-1) <= 0.02).mean() < 0.005  # sem cantos pretos
-    ref = P.resize_area(img[7:-7, 7:-7], out.shape[:2])  # margem de 3%
-    best = max(_corr(np.rot90(out, k), ref) for k in range(4))  # 45 graus: orientacao ambigua (D-018)
+    assert (out.max(axis=-1) <= 0.02).mean() < 0.005
+    ref = P.resize_area(img[7:-7, 7:-7], out.shape[:2])
+    best = max(_corr(np.rot90(out, k), ref) for k in range(4))
     assert best > 0.9
 
 

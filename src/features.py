@@ -24,7 +24,7 @@ from . import spatial as SP
 from . import texture as T
 from .io_utils import read_image, resolve_path
 
-FEATURE_CODE_VERSION = "1.1"  # muda quando o calculo das caracteristicas muda (invalida o cache)
+FEATURE_CODE_VERSION = "1.1"
 
 GROUP_ORDER = ("color", "stats", "entropy", "texture", "frequency", "edges")
 
@@ -33,7 +33,6 @@ GROUP_LABELS_PT = {
     "texture": "Textura", "frequency": "Frequencia", "edges": "Bordas",
 }
 
-# Subconjuntos dos experimentos incrementais (secao 10).
 EXPERIMENT_GROUPS = {
     "E1": ["color"],
     "E2": ["color", "stats", "entropy"],
@@ -114,8 +113,6 @@ FEATURE_SPEC = {
 }
 
 
-# ---------------------------------------------------------------- pre-processamento
-
 def preprocess(img_rgb: np.ndarray, cfg: dict, use_mask: bool = False, use_wb: bool = True,
                denoise: str = "none", equalize: bool = False, derotate: bool = True) -> dict:
     """Executa o pre-processamento e devolve as imagens intermediarias (para galerias e app).
@@ -161,8 +158,6 @@ def preprocess(img_rgb: np.ndarray, cfg: dict, use_mask: bool = False, use_wb: b
     stages["mask_cover"] = cover
     return stages
 
-
-# ---------------------------------------------------------------- grupos
 
 def _color(hsv: np.ndarray, m: np.ndarray | None, bins: int) -> list[float]:
     h, s, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
@@ -292,8 +287,6 @@ def trivial_features(manifest: pd.DataFrame, sources=("BU", "BHD", "EILAT")) -> 
 
 TRIVIAL_NAMES = ["src_BU", "src_BHD", "src_EILAT", "width", "height", "mean_brightness"]
 
-
-# ---------------------------------------------------------------- lote e cache
 
 _FEATURE_SECTIONS = ("image_size", "color", "entropy", "glcm", "lbp", "dct", "mask")
 

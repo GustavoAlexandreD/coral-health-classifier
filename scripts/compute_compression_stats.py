@@ -27,7 +27,7 @@ def compute(manifest: pd.DataFrame, cfg: dict) -> pd.DataFrame:
     quals = tuple(cfg["dct"]["stats_qualities"])
     rows = []
     for r in manifest.itertuples():
-        img = resize_image(derotate(center_crop_square(read_image(r.path)))[0], (size, size))  # D-018
+        img = resize_image(derotate(center_crop_square(read_image(r.path)))[0], (size, size))
         rows.append({"image_id": r.image_id, "label": r.label, "source_dataset": r.source_dataset,
                      "split": r.split, **compression_stats(rgb_to_gray(img), quals)})
     return pd.DataFrame(rows)

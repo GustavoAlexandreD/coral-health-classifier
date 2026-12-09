@@ -5,7 +5,7 @@ import sys
 
 import matplotlib
 
-if "ipykernel" not in sys.modules:  # graficos inline nos notebooks; Agg em scripts
+if "ipykernel" not in sys.modules:
     matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
@@ -29,7 +29,7 @@ def naive_resize(img: np.ndarray, size: int) -> np.ndarray:
 def technique_outputs(img_rgb: np.ndarray, size: int = 64) -> dict[str, np.ndarray]:
     """Aplica cada tecnica manual a uma imagem e devolve as saidas para visualizacao."""
     crop = P.center_crop_square(img_rgb)
-    sq, _ = P.derotate(crop)  # D-018
+    sq, _ = P.derotate(crop)
     area = np.clip(P.resize_image(sq, (size, size)), 0, 1)
     wb = P.gray_world(area)
     hsv = P.rgb_to_hsv(wb)

@@ -25,13 +25,13 @@ def test_glcm_constant_correlation():
 @pytest.mark.parametrize("P,R", [(8, 1), (16, 2)])
 def test_lbp_matches_skimage(rng, P, R):
     img = (rng.random((50, 50)) * 255).astype(np.uint8)
-    img[10:20, 10:20] = 100  # regiao plana (empates)
+    img[10:20, 10:20] = 100
     ours = T.lbp(img.astype(float), P, R)
     ref = local_binary_pattern(img, P, R, method="uniform")
     b = int(np.ceil(R))
     inner_o, inner_r = ours[b:-b, b:-b], ref[b:-b, b:-b]
     mismatch = (inner_o != inner_r).mean()
-    assert mismatch <= 0.001  # empates por arredondamento de ponto flutuante tolerados
+    assert mismatch <= 0.001
     ho = T.lbp_histogram(inner_o, P)
     hr = np.bincount(inner_r.astype(int).ravel(), minlength=P + 2) / inner_r.size
     assert np.abs(ho - hr).max() < 1e-3

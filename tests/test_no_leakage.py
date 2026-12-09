@@ -37,8 +37,8 @@ def test_grid_search_fits_only_on_fold_train(rng):
     SEEN.clear()
     MD.grid_search(X[train], y[train], groups[train], "knn", n_folds=3, n_jobs=1, pipeline=_pipe())
     assert SEEN and all(s <= set(train.tolist()) for s in SEEN)
-    assert max(len(s) for s in SEEN) == len(train)  # refit final so no treino
-    assert all(len(s) < len(train) for s in SEEN[:-1])  # dobras: subconjuntos proprios
+    assert max(len(s) for s in SEEN) == len(train)
+    assert all(len(s) < len(train) for s in SEEN[:-1])
 
 
 def test_scaler_fitted_on_train_only(rng):
@@ -52,7 +52,6 @@ def test_nested_cv_inner_never_sees_outer_test(rng):
     X, y, groups = _data(rng, 90)
     SEEN.clear()
     res = MD.nested_cv(X, y, groups, outer=3, repeats=1, inner=2, families=("knn",), n_jobs=1, pipeline=_pipe())
-    # Cada dobra externa gera 2 fits internos + 1 refit; nenhum pode conter indices de teste externo.
     per_fold = len(SEEN) // len(res["folds"])
     for k, fold in enumerate(res["folds"]):
         test = set(fold["test"])

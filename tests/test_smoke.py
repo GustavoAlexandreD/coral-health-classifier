@@ -24,7 +24,6 @@ def test_smoke_pipeline(synthetic_manifest, cfg, tmp_path):
     pred = final.predict(X[te])
     f1, lo, hi = EV.bootstrap_ci(y[te], pred, groups[te], [0, 1, 2], 100)
     assert 0 <= lo <= f1 <= hi <= 1
-    # serializacao (RF-23): recarregar e prever igual
     path = tmp_path / "final_model.joblib"
     MD.save_model(path, final, {"classes": ["healthy", "bleached", "dead"], "groups": list(FT.GROUP_ORDER)})
     loaded, meta = MD.load_model(path)

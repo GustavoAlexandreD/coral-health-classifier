@@ -10,7 +10,7 @@ import sys
 
 import matplotlib
 
-if "ipykernel" not in sys.modules:  # graficos inline nos notebooks; Agg em scripts
+if "ipykernel" not in sys.modules:
     matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402

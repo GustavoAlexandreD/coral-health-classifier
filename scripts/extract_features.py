@@ -29,7 +29,7 @@ FEATURE_CONFIGS = {
     "gaussian": {"denoise": "gaussian"},
     "median": {"denoise": "median"},
     "equalize": {"equalize": True},
-    "norot": {"derotate": False},  # E10: sem desfazer a rotacao (D-018)
+    "norot": {"derotate": False},
 }
 
 

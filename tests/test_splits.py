@@ -11,9 +11,9 @@ from src.io_utils import resolve_path
 
 def test_hamming_and_groups():
     bits = np.zeros((4, 64), bool)
-    bits[1, :3] = True    # distancia 3 de 0
-    bits[2, :20] = True   # longe
-    bits[3, :22] = True   # distancia 2 de 2
+    bits[1, :3] = True
+    bits[2, :20] = True
+    bits[3, :22] = True
     d = SPL.hamming_matrix(bits)
     assert d[0, 1] == 3 and d[2, 3] == 2 and d[0, 2] == 20
     g = SPL.similarity_groups(d, 4)
@@ -23,7 +23,7 @@ def test_hamming_and_groups():
 
 def test_choose_tau_limits_group_size(rng):
     bits = rng.random((200, 64)) > 0.5
-    bits[:30] = bits[0]  # 30 copias: grupo grande demais em qualquer tau
+    bits[:30] = bits[0]
     d = SPL.hamming_matrix(bits)
     tau, groups = SPL.choose_tau(d, 8, max_group_frac=0.5)
     assert np.bincount(groups).max() <= 100
@@ -63,7 +63,7 @@ def test_real_splits_disjoint_and_stratified(manifest):
 def test_real_groups_do_not_cross_and_tau(manifest):
     assert (manifest.groupby("source_group")["split"].nunique() == 1).all()
     sp = json.loads(resolve_path("experiments/splits.json").read_text(encoding="utf-8"))
-    d = SPL.dihedral_hamming([h.split(";") for h in manifest["phash_d8"]])  # D-018
+    d = SPL.dihedral_hamming([h.split(";") for h in manifest["phash_d8"]])
     assert SPL.min_cross_split_distance(d, manifest["split"].to_numpy()) > sp["tau"]
 
 
@@ -75,5 +75,5 @@ def test_dihedral_hamming_invariant(rng):
     imgs = [a, np.rot90(a), a[:, ::-1], np.rot90(a[::-1], 3), b]
     d = SPL.dihedral_hamming([phash_dihedral_hex(i) for i in imgs])
     np.testing.assert_array_equal(d, d.T)
-    assert d[:4, :4].max() == 0  # rotacoes de 90 graus e espelhos da mesma imagem
+    assert d[:4, :4].max() == 0
     assert d[4, :4].min() > 12

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import numpy as np
 
-GRAY_WEIGHTS = np.array([0.299, 0.587, 0.114])  # D-006
+GRAY_WEIGHTS = np.array([0.299, 0.587, 0.114])
 
 
 def center_crop_square(img: np.ndarray) -> np.ndarray:
@@ -72,7 +72,7 @@ def estimate_rotation(img: np.ndarray, black_thr: float = 0.02) -> tuple[float, 
         lens = np.hypot(edges[:, 0], edges[:, 1])
         d1, d2 = np.hypot(*(v[2] - v[0])), np.hypot(*(v[3] - v[1]))
         if lens.min() > 0.25 * s and lens.max() / lens.min() < 1.1 and max(d1, d2) / min(d1, d2) < 1.1:
-            phi = float(np.degrees(np.arctan2(edges[0, 1], edges[0, 0])))  # (0, 90)
+            phi = float(np.degrees(np.arctan2(edges[0, 1], edges[0, 0])))
             ang = phi if phi <= 45.0 else phi - 90.0
             if abs(ang) >= 0.5:
                 return ang, float(lens.mean() / s), (float(v[:, 0].mean()), float(v[:, 1].mean()))
@@ -106,7 +106,7 @@ def rotate_crop(img: np.ndarray, angle_deg: float, scale: float, out_size: int |
     n = out_size or max(1, int(round(a)))
     cx, cy = center if center is not None else (s / 2.0 - 0.5, s / 2.0 - 0.5)
     u = (np.arange(n) + 0.5) / n * a - a / 2.0
-    uu, vv = np.meshgrid(u, u)  # x (coluna), y (linha) relativos ao centro
+    uu, vv = np.meshgrid(u, u)
     t = np.radians(angle_deg)
     x = np.clip(np.cos(t) * uu - np.sin(t) * vv + cx, 0, s - 1)
     y = np.clip(np.sin(t) * uu + np.cos(t) * vv + cy, 0, s - 1)
@@ -167,7 +167,7 @@ def derotate(img: np.ndarray, black_thr: float = 0.02, margin: float = 0.03) -> 
             return best, float(best_angle)
     if (corners[0] and corners[3]) != (corners[1] and corners[2]):
         out = unshear_rows(img, black_thr, margin)
-        if out is None:  # cisalhamento vertical: o mesmo na transposta
+        if out is None:
             t = unshear_rows(img.swapaxes(0, 1), black_thr, margin)
             out = None if t is None else t.swapaxes(0, 1)
         if out is not None:

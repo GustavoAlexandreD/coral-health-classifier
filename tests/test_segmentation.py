@@ -28,8 +28,8 @@ def test_open_close_removes_small_noise():
     m = np.zeros((40, 40), bool)
     m[10:30, 10:30] = True
     noisy = m.copy()
-    noisy[2, 2] = True  # ruido menor que o elemento estruturante
-    noisy[20, 20] = False  # furo pequeno
+    noisy[2, 2] = True
+    noisy[20, 20] = False
     out = S.open_close(noisy, S.disk(1))
     assert not out[2, 2] and out[20, 20]
 
@@ -37,7 +37,7 @@ def test_open_close_removes_small_noise():
 def test_coral_mask_shape_and_fallback(rng):
     hsv = np.zeros((64, 64, 3))
     hsv[..., 2] = 0.2
-    hsv[16:48, 16:48, 2] = 0.8  # objeto claro no centro
+    hsv[16:48, 16:48, 2] = 0.8
     m, fb, cover = S.coral_mask(hsv, "V", return_info=True)
     assert m.shape == (64, 64) and m.dtype == bool and not fb
     assert m[32, 32] and not m[2, 2]

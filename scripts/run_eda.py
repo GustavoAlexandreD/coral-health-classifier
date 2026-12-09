@@ -63,7 +63,6 @@ def main() -> None:
         examples[cls] = [read_image(m.loc[i, "path"]) for i in pick]
     eda.plot_examples(examples, out / "examples_by_class.png")
 
-    # D-018: aumentos com cantos pretos, copias e auditoria de vazamento residual
     aug = pd.crosstab([m["source_dataset"], m["label"]], m["augmentation"])
     aug.to_csv(out / "augmentation_by_source_class.csv")
     print(aug)

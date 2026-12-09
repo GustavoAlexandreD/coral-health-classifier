@@ -29,7 +29,6 @@ DEFAULT_GRIDS = {
                 "class_weight": [None, "balanced"]},
 }
 
-# D-010: em empate de F1, o modelo mais simples (menor posto).
 SIMPLICITY_RANK = {"svm_linear": 0, "knn": 1, "svm_rbf": 2}
 
 

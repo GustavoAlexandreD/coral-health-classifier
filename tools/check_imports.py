@@ -17,7 +17,6 @@ STDLIB = set(sys.stdlib_module_names)
 BASE = {"numpy", "pandas", "matplotlib", "src"}
 FORBIDDEN_OUTSIDE_TESTS = {"scipy", "skimage"}
 
-# Excecoes explicitas (C2).
 EXTRA = {
     "src/io_utils.py": {"cv2", "yaml"},
     "src/models.py": {"sklearn", "joblib"},

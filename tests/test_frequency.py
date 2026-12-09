@@ -57,11 +57,11 @@ def test_compression_ratio_constant_and_noise(rng):
 
 
 def test_huffman_known_distribution():
-    q = np.array([0, 0, 0, 0, 1, 1, 2, 3])  # p = 1/2, 1/4, 1/8, 1/8
-    assert F.huffman_bits(q) == 14  # 1,75 bit por simbolo = entropia
+    q = np.array([0, 0, 0, 0, 1, 1, 2, 3])
+    assert F.huffman_bits(q) == 14
     lengths = F.huffman_code_lengths({0: 4, 1: 2, 2: 1, 3: 1})
     assert sorted(lengths.values()) == [1, 2, 3, 3]
-    assert F.huffman_bits(np.zeros(10, int)) == 10  # um simbolo: 1 bit por simbolo
+    assert F.huffman_bits(np.zeros(10, int)) == 10
 
 
 def test_huffman_bounds(rng):
@@ -85,7 +85,7 @@ def test_band_energy(gray):
     coefs = F.dct2_blocks(gray * 255 - 128)
     e = F.band_energy(coefs)
     assert abs(e.sum() - 1) < 1e-12
-    e2 = F.band_energy(F.dct2_blocks((gray * 255 - 128) * 3.0))  # ganho global
+    e2 = F.band_energy(F.dct2_blocks((gray * 255 - 128) * 3.0))
     np.testing.assert_allclose(e, e2, atol=1e-12)
     np.testing.assert_allclose(F.band_energy(np.zeros((2, 2, 8, 8))).sum(), 1.0)
 

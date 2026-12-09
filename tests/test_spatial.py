@@ -43,7 +43,7 @@ def test_sobel_gradient_sign():
     ramp_x = np.tile(np.arange(10, dtype=float), (10, 1))
     gx, gy = SP.sobel_gradients(ramp_x)
     assert (gx[2:-2, 2:-2] > 0).all() and np.allclose(gy[2:-2, 2:-2], 0)
-    _, direction = SP.sobel(ramp_x.T)  # cresce para baixo
+    _, direction = SP.sobel(ramp_x.T)
     np.testing.assert_allclose(direction[2:-2, 2:-2], np.pi / 2)
 
 
@@ -59,6 +59,5 @@ def test_equalize_matches_cv2(gray):
     ours = SP.equalize_hist(v8)
     ref = cv2.equalizeHist(v8)
     assert np.abs(ours.astype(int) - ref.astype(int)).max() <= 1
-    # Canal float em [0, 1] (como o V do pipeline) devolve float no mesmo intervalo.
     outf = SP.equalize_hist(v8 / 255.0)
     assert np.abs(np.round(outf * 255).astype(int) - ref.astype(int)).max() <= 1

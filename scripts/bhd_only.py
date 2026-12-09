@@ -89,8 +89,6 @@ def main() -> None:
         print(f"{name:32s} {p['model']:9s} VC={gs.best_score_:.3f} teste BHD={rows[-1]['test_f1']:.3f} "
               f"[{rows[-1]['ic_lo']:.3f}, {rows[-1]['ic_hi']:.3f}] ({time.time() - t0:.0f} s)")
 
-    # Referencia: mesmos modelos treinados com as 3 fontes (protocolo do projeto), avaliados so nas
-    # imagens BHD do mesmo teste. O F1 no teste inteiro deve reproduzir experiments/results/results.csv.
     ref = pd.read_csv(ROOT / cfg["paths"]["results"] / "results.csv").set_index("experiment")
     for name, exp in full_preds.items():
         X, selection = inputs[name]
