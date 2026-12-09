@@ -9,6 +9,12 @@ classico: pre-processamento, transformacoes espaciais e em frequencia, compressa
 mao em NumPy, seguidos de KNN/SVM (scikit-learn). O foco e medir com honestidade o que cada etapa acrescenta,
 controlando vazamento entre treino e teste e atalhos do dataset (fonte e resolucao).
 
+## Dataset
+
+Imagens subaquaticas de corais usadas nos testes: **[kuwaak/coral-health-classification (Hugging Face)](https://huggingface.co/datasets/kuwaak/coral-health-classification)**.
+O download usa a revisao fixada em `configs/pipeline.yaml` (`python data/download_dataset.py`). As imagens nao
+sao versionadas neste repositorio.
+
 ## Resultados em resumo
 
 F1 macro (detalhes em `experiments/results/summary.md` e no notebook 04):
@@ -36,7 +42,7 @@ F1 macro (detalhes em `experiments/results/summary.md` e no notebook 04):
 
 | Requisito | Onde |
 |---|---|
-| Dataset | `kuwaak/coral-health-classification` no Hugging Face, revisao fixada em `configs/pipeline.yaml`; `data/download_dataset.py` |
+| Dataset | [`kuwaak/coral-health-classification`](https://huggingface.co/datasets/kuwaak/coral-health-classification) no Hugging Face, revisao fixada em `configs/pipeline.yaml`; `data/download_dataset.py` |
 | Transformacao espacial | redimensionamento por media de area, desrotacao (rotacao/cisalhamento), Gray World, HSV, gaussiano, mediana, Sobel, equalizacao, LBP, morfologia (`src/preprocessing.py`, `src/spatial.py`, `src/texture.py`, `src/segmentation.py`) |
 | Transformacao em frequencia | DCT 8x8 por matriz, energia por bandas em zigue-zague, phash (`src/frequency.py`) |
 | Compressao | quantizacao JPEG (q = 10, 50, 90), PSNR, taxa de compressao e codificacao de Huffman (`src/frequency.py`, `scripts/compute_compression_stats.py`) |
